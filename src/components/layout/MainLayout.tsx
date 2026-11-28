@@ -55,6 +55,8 @@ export function MainLayout({ children }: MainLayoutProps) {
           <div style={{ marginTop: 16 }}>
             {selectedKey === 'shopee-api-settings' ? (
               <ShopeeApiSettingsPage />
+            ) : selectedKey === 'deal-hunting' ? (
+              <ShopeeXtraCommissionPage />
             ) : (
               children
             )}
