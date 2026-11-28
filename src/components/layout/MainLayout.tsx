@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Grid, Layout } from 'antd'
 import { DEFAULT_SIDEBAR_KEY } from '../../constants/sidebar'
 import { ShopeeApiSettingsPage } from '../../pages/ShopeeApiSettingsPage'
+import { DealHuntingPage } from '../../pages/DealHuntingPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -18,20 +19,43 @@ export function MainLayout({ children }: MainLayoutProps) {
   const screens = useBreakpoint()
   const isMobile = screens.lg === false
 
-  const [selectedKey, setSelectedKey] = useState(DEFAULT_SIDEBAR_KEY)
+  const getKeyFromLocation = () => {
+    const pathKey = window.location.pathname.replace(/^\/|\/$/g, '')
+    return pathKey || DEFAULT_SIDEBAR_KEY
+  }
+
+  const [selectedKey, setSelectedKey] = useState(getKeyFromLocation)
   const [collapsed, setCollapsed] = useState(false)
   const [searchValue, setSearchValue] = useState('')
+
+  useEffect(() => {
+    if (!window.location.pathname.replace(/^\/|\/$/g, '')) {
+      window.history.replaceState(null, '', `/${DEFAULT_SIDEBAR_KEY}`)
+    }
+
+    const handlePopState = () => {
+      setSelectedKey(getKeyFromLocation())
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const handleSelect = (key: string) => {
+    setSelectedKey(key)
+    if (window.location.pathname !== `/${key}`) {
+      window.history.pushState(null, '', `/${key}`)
+    }
+    if (isMobile) {
+      setCollapsed(true)
+    }
+  }
 
   return (
     <Layout style={{ minHeight: '100vh', background: '#f5f7fa' }}>
       <Sidebar
         selectedKey={selectedKey}
-        onSelect={(key) => {
-          setSelectedKey(key)
-          if (isMobile) {
-            setCollapsed(true)
-          }
-        }}
+        onSelect={handleSelect}
         collapsed={collapsed}
         onCollapse={setCollapsed}
       />
@@ -54,6 +78,8 @@ export function MainLayout({ children }: MainLayoutProps) {
           <div style={{ marginTop: 16 }}>
             {selectedKey === 'shopee-api-settings' ? (
               <ShopeeApiSettingsPage />
+            ) : selectedKey === 'deal-hunting' ? (
+              <DealHuntingPage />
             ) : (
               children
             )}

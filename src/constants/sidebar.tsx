@@ -14,7 +14,7 @@ import {
   WalletOutlined,
 } from '@ant-design/icons'
 
-export const DEFAULT_SIDEBAR_KEY = 'dashboard'
+export const DEFAULT_SIDEBAR_KEY = 'deal-hunting'
 
 export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
   {
