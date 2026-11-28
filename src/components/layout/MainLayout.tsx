@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Grid, Layout } from 'antd'
 import { DEFAULT_SIDEBAR_KEY } from '../../constants/sidebar'
 import { HeaderBar } from './HeaderBar'
+import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
 
 const { Content } = Layout
@@ -44,11 +45,12 @@ export function MainLayout({ children }: MainLayoutProps) {
 
         <Content
           style={{
-            padding: 24,
+            padding: '16px 24px 24px',
             minHeight: 'calc(100vh - 60px)',
           }}
         >
-          {children}
+          <PageBreadcrumb selectedKey={selectedKey} />
+          {children && <div style={{ marginTop: 16 }}>{children}</div>}
         </Content>
       </Layout>
     </Layout>

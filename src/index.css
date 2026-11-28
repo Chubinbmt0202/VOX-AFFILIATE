@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap');
+
 *,
 *::before,
 *::after {
@@ -13,8 +15,8 @@ body,
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, sans-serif;
+  font-family: 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, sans-serif;
   background-color: #f5f7fa;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
@@ -107,4 +109,13 @@ body {
   border: 1px solid #e2e8f0;
   border-radius: 3px;
   user-select: none;
+}
+
+.vox-breadcrumb.ant-breadcrumb {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.vox-breadcrumb .ant-breadcrumb-separator {
+  color: #94a3b8;
 }
