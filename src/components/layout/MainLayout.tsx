@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Grid, Layout } from 'antd'
 import { DEFAULT_SIDEBAR_KEY } from '../../constants/sidebar'
+import { ShopeeApiSettingsPage } from '../../pages/ShopeeApiSettingsPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -50,7 +51,13 @@ export function MainLayout({ children }: MainLayoutProps) {
           }}
         >
           <PageBreadcrumb selectedKey={selectedKey} />
-          {children && <div style={{ marginTop: 16 }}>{children}</div>}
+          <div style={{ marginTop: 16 }}>
+            {selectedKey === 'shopee-api-settings' ? (
+              <ShopeeApiSettingsPage />
+            ) : (
+              children
+            )}
+          </div>
         </Content>
       </Layout>
     </Layout>

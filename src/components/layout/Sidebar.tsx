@@ -1,4 +1,5 @@
 import { Layout, Menu } from 'antd'
+import voxLogo from '../../assets/vox-logo.png'
 import { SIDEBAR_MENU_ITEMS } from '../../constants/sidebar'
 
 const { Sider } = Layout
@@ -49,16 +50,16 @@ export function Sidebar({
           zIndex: 1,
         }}
       >
-        <span
+        <img
+          src={voxLogo}
+          alt="VOX"
           style={{
-            fontSize: 16,
-            fontWeight: 700,
-            color: '#0f172a',
-            letterSpacing: '-0.02em',
+            height: 22,
+            width: 'auto',
+            display: 'block',
+            objectFit: 'contain',
           }}
-        >
-          VOX
-        </span>
+        />
       </div>
 
       <Menu

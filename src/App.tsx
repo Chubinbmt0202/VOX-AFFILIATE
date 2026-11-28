@@ -1,4 +1,4 @@
-import { ConfigProvider } from 'antd'
+import { App as AntdApp, ConfigProvider } from 'antd'
 import { MainLayout } from './components/layout/MainLayout'
 
 function App() {
@@ -13,7 +13,9 @@ function App() {
         },
       }}
     >
-      <MainLayout />
+      <AntdApp>
+        <MainLayout />
+      </AntdApp>
     </ConfigProvider>
   )
 }
