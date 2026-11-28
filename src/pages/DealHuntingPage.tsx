@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import {
+  App as AntdApp,
   Button,
+  Card,
   Checkbox,
+  Input,
+  Pagination,
   Select,
   Space,
   Table,
@@ -11,39 +15,60 @@ import {
 import type { TableColumnsType } from 'antd'
 import {
   CopyOutlined,
+  DownloadOutlined,
   LinkOutlined,
   ReloadOutlined,
-  SyncOutlined,
-  ThunderboltOutlined,
+  SearchOutlined,
+  ShopOutlined,
 } from '@ant-design/icons'
-import { DEAL_PRODUCTS } from '../constants/dealHunting'
-import type { DealProduct } from '../constants/dealHunting'
+import {
+  DEAL_PRODUCTS,
+  DEAL_SHOPS,
+} from '../constants/dealHunting'
+import type { DealProduct, DealShop } from '../constants/dealHunting'
 
-const { Text } = Typography
+const { Text, Title } = Typography
+type ActiveTab = 'shops' | 'products'
+type ShopFilter = 'all' | 'expiring' | 'high-xtra' | 'mall'
 
-const formatCurrency = (value: number) =>
+const currency = (value: number) =>
   new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
-  }).format(value)
+    maximumFractionDigits: 0,
+  })
+    .format(value)
+    .replace(/\s?₫/, '₫')
 
-function miniSparkline(color = '#22c55e') {
+const percent = (value: number) =>
+  `${Number.isInteger(value) ? value : value.toFixed(1)}%`
+
+const storeTypeLabel = (type: DealShop['storeType']) =>
+  type === 'mall' ? 'Mall' : type === 'preferred' ? 'Yêu thích' : 'Shop'
+
+const avatarColors: Record<string, string> = {
+  'lock-lock': '#4f46c7',
+  dermcare: '#cf2457',
+  'sonic-care': '#1675cb',
+  baseus: '#8b2da8',
+  ergomaster: '#087e8b',
+  'vu-xuan-anh': '#29843c',
+}
+
+function ShopAvatar({ shop }: { shop: DealShop }) {
   return (
-    <svg width="56" height="18" viewBox="0 0 56 18" aria-hidden="true">
-      <polyline
-        points="1,14 8,12 15,13 22,8 29,10 36,5 43,7 50,3 55,4"
-        fill="none"
-        stroke={color}
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <span
+      className="deal-shop-avatar"
+      style={{ backgroundColor: avatarColors[shop.key] ?? '#64748b' }}
+      aria-hidden="true"
+    >
+      {shop.name.charAt(0)}
+    </span>
   )
 }
 
-function ProductThumbnail({ record }: { record: DealProduct }) {
-  const backgrounds = [
+function ProductThumbnail({ product }: { product: DealProduct }) {
+  const colors = [
     'linear-gradient(145deg,#334155,#7c3aed)',
     'linear-gradient(145deg,#0ea5e9,#fb7185)',
     'linear-gradient(145deg,#1e293b,#38bdf8)',
@@ -52,478 +77,713 @@ function ProductThumbnail({ record }: { record: DealProduct }) {
   ]
 
   return (
-    <div
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: 5,
-        background: backgrounds[Number(record.key) - 1] ?? backgrounds[0],
-        border: '1px solid #dbe3ea',
-        display: 'grid',
-        placeItems: 'center',
-        color: '#fff',
-        fontSize: 22,
-        boxShadow: 'inset 0 0 12px rgba(255,255,255,.12)',
-      }}
+    <span
+      className="deal-product-thumbnail"
+      style={{ background: colors[Number(product.key) - 1] ?? colors[0] }}
+      aria-hidden="true"
     >
-      {record.isObsidian ? '◆' : '●'}
-    </div>
+      {product.isObsidian ? '◆' : '●'}
+    </span>
   )
 }
 
 export function DealHuntingPage() {
-  const [dealFilter, setDealFilter] = useState('all')
-  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
+  const { message } = AntdApp.useApp()
+  const [activeTab, setActiveTab] = useState<ActiveTab>('shops')
+  const [shopFilter, setShopFilter] = useState<ShopFilter>('all')
+  const [searchValue, setSearchValue] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('all')
+  const [storeTypeFilter, setStoreTypeFilter] = useState('all')
+  const [minXtraFilter, setMinXtraFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('xtra-desc')
+  const [selectedShopKeys, setSelectedShopKeys] = useState<string[]>(
+    () => DEAL_SHOPS.filter((shop) => shop.isSelected).map((shop) => shop.key),
+  )
+  const [selectedProductKeys, setSelectedProductKeys] = useState<string[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
 
-  const columns: TableColumnsType<DealProduct> = [
+  const filteredShops = [...DEAL_SHOPS]
+    .filter((shop) => {
+      const query = searchValue.trim().toLocaleLowerCase()
+      const matchesSearch =
+        !query ||
+        shop.name.toLocaleLowerCase().includes(query) ||
+        shop.category.toLocaleLowerCase().includes(query)
+      const matchesCategory =
+        categoryFilter === 'all' || shop.category === categoryFilter
+      const matchesStore =
+        storeTypeFilter === 'all' || shop.storeType === storeTypeFilter
+      const matchesXtra =
+        minXtraFilter === 'all' ||
+        shop.commissionTotal >= Number(minXtraFilter)
+      const matchesQuickFilter =
+        shopFilter === 'all' ||
+        (shopFilter === 'expiring' && shop.daysRemaining <= 3) ||
+        (shopFilter === 'high-xtra' && shop.commissionTotal > 20) ||
+        (shopFilter === 'mall' && shop.storeType === 'mall')
+
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesStore &&
+        matchesXtra &&
+        matchesQuickFilter
+      )
+    })
+    .sort((left, right) => {
+      if (sortBy === 'xtra-asc') {
+        return left.commissionTotal - right.commissionTotal
+      }
+      if (sortBy === 'expiry') {
+        return left.daysRemaining - right.daysRemaining
+      }
+      return right.commissionTotal - left.commissionTotal
+    })
+
+  const filteredProducts = DEAL_PRODUCTS.filter((product) => {
+    const query = searchValue.trim().toLocaleLowerCase()
+    const matchesSearch =
+      !query ||
+      product.name.toLocaleLowerCase().includes(query) ||
+      product.store.toLocaleLowerCase().includes(query)
+    const matchesXtra =
+      minXtraFilter === 'all' ||
+      product.commissionTotal >= Number(minXtraFilter)
+    const matchesStore =
+      storeTypeFilter === 'all' ||
+      (storeTypeFilter === 'mall' && product.storeType === 'mall') ||
+      (storeTypeFilter === 'preferred' && product.storeType === 'preferred') ||
+      (storeTypeFilter === 'normal' && product.storeType === 'normal')
+
+    return matchesSearch && matchesXtra && matchesStore
+  })
+  const activeRowsCount =
+    activeTab === 'shops' ? filteredShops.length : filteredProducts.length
+  const totalRecords = activeTab === 'shops' ? 312 : 1428
+
+  const visibleShopKeys = filteredShops.map((shop) => shop.key)
+  const allVisibleShopsSelected =
+    visibleShopKeys.length > 0 &&
+    visibleShopKeys.every((key) => selectedShopKeys.includes(key))
+  const visibleProductKeys = filteredProducts.map((product) => product.key)
+  const allVisibleProductsSelected =
+    visibleProductKeys.length > 0 &&
+    visibleProductKeys.every((key) => selectedProductKeys.includes(key))
+
+  const toggleShopSelection = (key: string, checked: boolean) => {
+    setSelectedShopKeys((current) =>
+      checked ? [...new Set([...current, key])] : current.filter((item) => item !== key),
+    )
+  }
+
+  const toggleProductSelection = (key: string, checked: boolean) => {
+    setSelectedProductKeys((current) =>
+      checked ? [...new Set([...current, key])] : current.filter((item) => item !== key),
+    )
+  }
+
+  const handleExport = () => {
+    const header =
+      activeTab === 'shops'
+        ? 'Gian hàng,Loại shop,Hoa hồng Xtra (%),Còn hiệu lực (ngày),Đánh giá,Sản phẩm'
+        : 'Sản phẩm,Gian hàng,Giá bán,Hoa hồng Xtra (%),Giảm giá (%)'
+    const rows =
+      activeTab === 'shops'
+        ? filteredShops.map((shop) =>
+            [
+              shop.name,
+              storeTypeLabel(shop.storeType),
+              shop.commissionTotal,
+              shop.daysRemaining,
+              shop.rating,
+              shop.productCount,
+            ]
+              .map((value) => `"${String(value).replaceAll('"', '""')}"`)
+              .join(','),
+          )
+        : filteredProducts.map((product) =>
+            [
+              product.name,
+              product.store,
+              product.price,
+              product.commissionTotal,
+              product.discountPct,
+            ]
+              .map((value) => `"${String(value).replaceAll('"', '""')}"`)
+              .join(','),
+          )
+    const csv = [header, ...rows].join('\r\n')
+    const url = URL.createObjectURL(
+      new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }),
+    )
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'hoa-hong-shopee.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+    message.success('Đã xuất danh sách gian hàng ra CSV')
+  }
+
+  const handleCopyLink = async (shop: DealShop) => {
+    try {
+      await navigator.clipboard.writeText(`https://shopee.vn/${shop.key}`)
+      message.success(`Đã sao chép link ${shop.name}`)
+    } catch {
+      message.warning('Không thể truy cập clipboard trên trình duyệt này')
+    }
+  }
+
+  const shopColumns: TableColumnsType<DealShop> = [
     {
-      title: '',
-      key: 'checkbox',
-      width: 46,
-      align: 'center',
-      render: (_, record) => (
+      title: (
         <Checkbox
-          checked={selectedRowKeys.includes(record.key)}
-          onChange={(event) => {
-            setSelectedRowKeys((current) =>
+          checked={allVisibleShopsSelected}
+          indeterminate={
+            selectedShopKeys.length > 0 && !allVisibleShopsSelected
+          }
+          onChange={(event) =>
+            setSelectedShopKeys((current) =>
               event.target.checked
-                ? [...current, record.key]
-                : current.filter((key) => key !== record.key),
+                ? [...new Set([...current, ...visibleShopKeys])]
+                : current.filter((key) => !visibleShopKeys.includes(key)),
             )
-          }}
+          }
+          aria-label="Chọn tất cả gian hàng"
+        />
+      ),
+      key: 'select',
+      width: 42,
+      align: 'center',
+      render: (_, shop) => (
+        <Checkbox
+          checked={selectedShopKeys.includes(shop.key)}
+          onChange={(event) =>
+            toggleShopSelection(shop.key, event.target.checked)
+          }
+          aria-label={`Chọn ${shop.name}`}
         />
       ),
     },
     {
-      title: 'SẢN PHẨM & GIAN HÀNG',
-      dataIndex: 'name',
-      key: 'product',
-      width: 310,
-      render: (_, record) => (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
-          <ProductThumbnail record={record} />
-          <div style={{ minWidth: 0, paddingTop: 1 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                maxWidth: 250,
-              }}
-            >
-              {record.isObsidian && (
-                <Tag
-                  style={{
-                    margin: 0,
-                    height: 16,
-                    lineHeight: '14px',
-                    border: 0,
-                    borderRadius: 2,
-                    paddingInline: 5,
-                    background: '#ff5e1a',
-                    color: '#fff',
-                    fontSize: 10,
-                    fontWeight: 800,
-                  }}
-                >
-                  OBS
-                </Tag>
-              )}
-              <Text
-                ellipsis
-                style={{ maxWidth: 220, color: '#1e293b', fontSize: 13, fontWeight: 700 }}
+      title: 'GIAN HÀNG',
+      key: 'shop',
+      width: 255,
+      render: (_, shop) => (
+        <div className="deal-shop-cell">
+          <ShopAvatar shop={shop} />
+          <div className="deal-shop-copy">
+            <div className="deal-shop-name-line">
+              <Tag
+                className={`deal-store-tag deal-store-tag-${shop.storeType}`}
+                bordered={false}
               >
-                {record.name}
+                {storeTypeLabel(shop.storeType)}
+              </Tag>
+              <Text className="deal-shop-name" ellipsis title={shop.name}>
+                {shop.name}
               </Text>
             </div>
-            <Text ellipsis style={{ display: 'block', maxWidth: 250, color: '#64748b', fontSize: 12 }}>
-              {record.store}
-              {record.storeVerified && (
-                <span style={{ color: '#ff5e1a', marginLeft: 4 }}>✓</span>
-              )}
+            <Text className="deal-shop-category" ellipsis>
+              {shop.category} <span className="deal-verified-mark">✓</span>
             </Text>
-            <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
-              {record.tags.slice(0, 2).map((tag) => (
-                <span
-                  key={tag}
-                  style={{
-                    background: '#eef2f6',
-                    color: '#64748b',
-                    borderRadius: 2,
-                    padding: '1px 4px',
-                    fontSize: 10,
-                    lineHeight: '14px',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
           </div>
-        </div>
-      ),
-    },
-    {
-      title: 'GIÁ BÁN & GIẢM',
-      key: 'price',
-      width: 126,
-      render: (_, record) => (
-        <div>
-          <Text style={{ display: 'block', color: '#0f172a', fontSize: 13, fontWeight: 700 }}>
-            {formatCurrency(record.price).replace(' ₫', '₫')}
-          </Text>
-          <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>
-            <span style={{ textDecoration: 'line-through' }}>
-              {formatCurrency(record.originalPrice).replace(' ₫', '₫')}
-            </span>
-            <span style={{ color: '#ef4444', fontWeight: 700, marginLeft: 5 }}>
-              -{record.discountPct}%
-            </span>
-          </div>
-          <Text type="secondary" style={{ display: 'block', fontSize: 10, marginTop: 3 }}>
-            Shopee live: 3 giờ
-          </Text>
         </div>
       ),
     },
     {
       title: 'CƠ CẤU HOA HỒNG XTRA',
       key: 'commission',
-      width: 210,
-      render: (_, record) => (
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ color: '#0f172a', fontSize: 13, fontWeight: 800 }}>
-              {record.commissionTotal}%
-            </span>
-            <span style={{ color: '#22c55e', fontSize: 11 }}>
-              ({record.commissionBase}% + {record.commissionXtra}%)
-            </span>
-          </div>
-          <div style={{ position: 'relative', height: 24, marginTop: 2 }}>
+      width: 230,
+      render: (_, shop) => {
+        const baseWidth = (shop.commissionBase / shop.commissionTotal) * 100
+        return (
+          <div className="deal-commission-cell">
+            <div className="deal-commission-title">
+              <Text strong>{percent(shop.commissionTotal)}</Text>
+              <Text className="deal-commission-components">
+                (Shopee {percent(shop.commissionBase)} + Shop{' '}
+                {percent(shop.commissionShopXtra)})
+              </Text>
+            </div>
             <div
-              style={{
-                height: 4,
-                borderRadius: 2,
-                background: '#e6edf0',
-                marginTop: 7,
-                overflow: 'hidden',
-              }}
+              className="deal-commission-bar"
+              aria-label={`Hoa hồng nền ${percent(shop.commissionBase)}, hoa hồng shop ${percent(shop.commissionShopXtra)}`}
             >
-              <div
-                style={{
-                  width: '72%',
-                  height: '100%',
-                  background: 'linear-gradient(90deg,#22c55e,#fb923c)',
-                }}
+              <span
+                className="deal-commission-base"
+                style={{ width: `${baseWidth}%` }}
+              />
+              <span
+                className="deal-commission-shop"
+                style={{ width: `${100 - baseWidth}%` }}
               />
             </div>
-            {miniSparkline()}
-          </div>
-          <Text type="secondary" style={{ display: 'block', fontSize: 10, marginTop: 1 }}>
-            Xtra <span style={{ color: '#ef4444' }}>+{formatCurrency(record.commissionTotalXtra).replace(' ₫', '₫')}</span>
-          </Text>
-        </div>
-      ),
-    },
-    {
-      title: 'TỐC ĐỘ BÁN & KHO',
-      key: 'sales',
-      width: 148,
-      render: (_, record) => (
-        <div>
-          <Text style={{ display: 'block', fontSize: 13, color: '#0f172a', fontWeight: 700 }}>
-            <span style={{ color: '#ef4444' }}>◆</span> {record.salesPerDay}/ngày / 24h
-          </Text>
-          <div style={{ marginTop: 8, display: 'flex', alignItems: 'flex-end', height: 18 }}>
-            <div
-              style={{
-                width: 62,
-                height: 5,
-                background: '#fde68a',
-                borderRadius: 2,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${Math.round((record.stock / record.stockMax) * 100)}%`,
-                  height: '100%',
-                  background: record.stockStatus === 'hot' ? '#ef4444' : '#fb923c',
-                }}
-              />
-            </div>
-            <Text type="secondary" style={{ fontSize: 10, marginLeft: 5, lineHeight: 1 }}>
-              Kho {record.stock}
+            <Text className="deal-commission-caption">
+              Shop trả thêm +{percent(shop.commissionShopXtra)}
             </Text>
           </div>
-          <Text type="secondary" style={{ display: 'block', fontSize: 10, marginTop: 5 }}>
-            vtex 97%
+        )
+      },
+    },
+    {
+      title: 'THỜI GIAN ÁP DỤNG',
+      key: 'period',
+      width: 140,
+      render: (_, shop) => (
+        <div className="deal-period-cell">
+          <Text className={shop.daysRemaining <= 3 ? 'deal-expiring' : ''}>
+            Còn {shop.daysRemaining} ngày
           </Text>
+          <Text className="deal-period-dates">{shop.activePeriod}</Text>
         </div>
       ),
     },
     {
-      title: 'CHẤT LƯỢNG',
+      title: 'CHẤT LƯỢNG SHOP',
       key: 'quality',
-      width: 116,
-      render: (_, record) => (
-        <div>
-          <Text style={{ fontSize: 13, fontWeight: 800, color: '#0f172a' }}>★ {record.rating}</Text>
-          <Text type="secondary" style={{ fontSize: 10, marginLeft: 3 }}>
-            ({record.ratingCount / 1000}k)
+      width: 160,
+      render: (_, shop) => (
+        <div className="deal-quality-cell">
+          <Text strong>★ {shop.rating}</Text>
+          <Text className="deal-secondary-line">
+            {shop.followers} người theo dõi
           </Text>
-          <Text type="secondary" style={{ display: 'block', fontSize: 10 }}>
-            {record.ratingTrend === 0
-              ? 'Đánh giá ổn định'
-              : record.ratingTrend > 0
-                ? `↑ ${record.ratingTrend}%`
-                : `${record.ratingTrend}%`}
-          </Text>
-          <Text type="secondary" style={{ display: 'block', fontSize: 10, marginTop: 4 }}>
-            Conv {record.convRate}%<br />
-            Trả hàng {record.returnRate}%
-          </Text>
+          <Text className="deal-secondary-line">Phản hồi chat 98%</Text>
+        </div>
+      ),
+    },
+    {
+      title: 'SẢN PHẨM',
+      key: 'products',
+      width: 95,
+      align: 'center',
+      render: (_, shop) => (
+        <div className="deal-products-cell">
+          <Text strong>{shop.productCount}</Text>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => {
+              setActiveTab('products')
+              setSearchValue(shop.name)
+              setCurrentPage(1)
+            }}
+          >
+            Xem sản phẩm
+          </Button>
         </div>
       ),
     },
     {
       title: 'THAO TÁC NHANH',
       key: 'actions',
-      width: 118,
+      width: 125,
       fixed: 'right',
-      align: 'right',
-      render: () => (
-        <Space size={4}>
+      render: (_, shop) => (
+        <Space size={5}>
+          <Button
+            className="deal-link-button"
+            type="primary"
+            size="small"
+            icon={<LinkOutlined />}
+            onClick={() => message.info(`Đang tạo link cho ${shop.name}`)}
+          >
+            Lấy link
+          </Button>
           <Button
             size="small"
-            type="primary"
-            icon={<LinkOutlined />}
-            style={{ height: 30, borderRadius: 3, fontSize: 12, fontWeight: 700, paddingInline: 8 }}
-          >
-            Lấy Link
-          </Button>
-          <Button size="small" icon={<CopyOutlined />} style={{ height: 28, width: 28, padding: 0 }} />
-          <Button size="small" style={{ height: 28, width: 28, padding: 0, color: '#94a3b8' }}>⋮</Button>
+            icon={<CopyOutlined />}
+            aria-label={`Sao chép link ${shop.name}`}
+            onClick={() => void handleCopyLink(shop)}
+          />
         </Space>
       ),
     },
   ]
 
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-        <Space size={8}>
-          <Button icon={<SyncOutlined />} style={{ height: 34, fontSize: 13 }}>
-            Quét Deal Mới (Force Sync)
-          </Button>
-          <Button type="primary" icon={<ThunderboltOutlined />} style={{ height: 34, fontSize: 13, fontWeight: 700 }}>
-            Tạo Chiến Dịch Nhanh
-          </Button>
-        </Space>
-      </div>
+  const productColumns: TableColumnsType<DealProduct> = [
+    {
+      title: (
+        <Checkbox
+          checked={allVisibleProductsSelected}
+          indeterminate={
+            selectedProductKeys.length > 0 && !allVisibleProductsSelected
+          }
+          onChange={(event) =>
+            setSelectedProductKeys((current) =>
+              event.target.checked
+                ? [...new Set([...current, ...visibleProductKeys])]
+                : current.filter((key) => !visibleProductKeys.includes(key)),
+            )
+          }
+          aria-label="Chọn tất cả sản phẩm"
+        />
+      ),
+      key: 'select',
+      width: 42,
+      align: 'center',
+      render: (_, product) => (
+        <Checkbox
+          checked={selectedProductKeys.includes(product.key)}
+          onChange={(event) =>
+            toggleProductSelection(product.key, event.target.checked)
+          }
+          aria-label={`Chọn ${product.name}`}
+        />
+      ),
+    },
+    {
+      title: 'SẢN PHẨM & GIAN HÀNG',
+      key: 'product',
+      width: 320,
+      render: (_, product) => (
+        <div className="deal-product-cell">
+          <ProductThumbnail product={product} />
+          <div className="deal-shop-copy">
+            <Text className="deal-shop-name" ellipsis title={product.name}>
+              {product.name}
+            </Text>
+            <Text className="deal-shop-category" ellipsis>
+              {product.store}
+            </Text>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'GIÁ BÁN',
+      key: 'price',
+      width: 135,
+      render: (_, product) => (
+        <div className="deal-period-cell">
+          <Text strong>{currency(product.price)}</Text>
+          <Text className="deal-period-dates">
+            <s>{currency(product.originalPrice)}</s> · -{product.discountPct}%
+          </Text>
+        </div>
+      ),
+    },
+    {
+      title: 'HOA HỒNG XTRA',
+      key: 'commission',
+      width: 220,
+      render: (_, product) => (
+        <div className="deal-commission-cell">
+          <div className="deal-commission-title">
+            <Text strong>{percent(product.commissionTotal)}</Text>
+            <Text className="deal-commission-components">
+              (Shopee {percent(product.commissionBase)} + Shop{' '}
+              {percent(product.commissionXtra)})
+            </Text>
+          </div>
+          <div className="deal-commission-bar">
+            <span className="deal-commission-base" style={{ width: '40%' }} />
+            <span className="deal-commission-shop" style={{ width: '60%' }} />
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'BÁN / NGÀY',
+      key: 'sales',
+      dataIndex: 'salesPerDay',
+      width: 105,
+      render: (sales: number) => <Text strong>{sales.toLocaleString('vi-VN')}</Text>,
+    },
+    {
+      title: 'ĐÁNH GIÁ',
+      key: 'rating',
+      dataIndex: 'rating',
+      width: 100,
+      render: (rating: number) => <Text strong>★ {rating}</Text>,
+    },
+    {
+      title: 'THAO TÁC NHANH',
+      key: 'actions',
+      width: 125,
+      fixed: 'right',
+      render: () => (
+        <Button
+          className="deal-link-button"
+          type="primary"
+          size="small"
+          icon={<LinkOutlined />}
+        >
+          Lấy link
+        </Button>
+      ),
+    },
+  ]
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, minmax(150px, 1fr))',
-          gap: 8,
-          marginBottom: 10,
-        }}
-      >
-        {[
-          { label: 'DEAL XTRA ĐANG SĂN', value: '1,428', sub: 'SKU (+15%)', badge: '+18.4%', footer: 'Báo sát mức hoa hồng độc quyền', dot: '▼' },
-          { label: 'HOA HỒNG XTRA ĐỊNH', value: '32.5%', sub: '· 25.0% Xtra)', badge: '+24.1%', footer: '18 hôm · 18.5%', dot: '◆' },
-          { label: 'MAX RECORD', value: '——', sub: '', badge: '', footer: '', dot: '' },
-          { label: 'GMV ƯỚC TÍNH / NGÀY', value: '248.5M', sub: '₫', badge: '24H VELOCITY', footer: 'Hoa hồng dự kiến · 44.8M đ', dot: '↗' },
-          { label: 'CẢNH BÁO CẤT HOA HỒNG', value: '3 SKU', sub: 'giảm trong 2h', badge: '', footer: 'Bị hạ từ 25% → 7%', dot: '◇' },
-        ].map((card, index) => (
-          <div
-            key={card.label}
-            style={{
-              height: 94,
-              background: '#fff',
-              border: '1px solid #edf0f3',
-              borderRadius: 5,
-              padding: '9px 10px',
-              boxShadow: '0 1px 3px rgba(15,23,42,.025)',
-              position: 'relative',
+  const categories = [...new Set(DEAL_SHOPS.map((shop) => shop.category))]
+
+  return (
+    <main className="deal-hunting-page">
+      <header className="deal-page-header">
+        <div>
+          <Title level={3}>Hoa hồng Shopee</Title>
+          <div className="deal-page-tabs" role="tablist">
+            <button
+              type="button"
+              className={activeTab === 'shops' ? 'active' : ''}
+              role="tab"
+              aria-selected={activeTab === 'shops'}
+              onClick={() => {
+                setActiveTab('shops')
+                setCurrentPage(1)
+              }}
+            >
+              Hoa hồng Xtra (Shop) <span>312</span>
+            </button>
+            <button
+              type="button"
+              className={activeTab === 'products' ? 'active' : ''}
+              role="tab"
+              aria-selected={activeTab === 'products'}
+              onClick={() => {
+                setActiveTab('products')
+                setCurrentPage(1)
+              }}
+            >
+              Hoa hồng Sản phẩm <span>1,428</span>
+            </button>
+          </div>
+        </div>
+        <Text className="deal-price-note">
+          Giá và hoa hồng có thể thay đổi, hãy kiểm tra lại trước khi đăng bài.
+        </Text>
+      </header>
+
+      <section className="deal-summary-grid" aria-label="Tổng quan hoa hồng">
+        <Card className="deal-summary-card">
+          <div className="deal-summary-label">
+            <Text>SHOP CÓ HOA HỒNG XTRA</Text>
+            <Tag color="success">+9.8%</Tag>
+          </div>
+          <div className="deal-summary-value">
+            <strong>312</strong>
+            <span>shop</span>
+          </div>
+          <Text className="deal-summary-note">
+            Cập nhật theo chiến dịch của Shopee
+          </Text>
+        </Card>
+        <Card className="deal-summary-card">
+          <Text className="deal-summary-label">XTRA CAO NHẤT</Text>
+          <div className="deal-summary-value">
+            <strong>35.5%</strong>
+            <span>(Shop trả thêm 24%)</span>
+          </div>
+          <Text className="deal-summary-note">DermCare Vietnam Official</Text>
+        </Card>
+        <Card className="deal-summary-card">
+          <Text className="deal-summary-label">SẮP HẾT HẠN TRONG 3 NGÀY</Text>
+          <div className="deal-summary-value">
+            <strong>14</strong>
+            <span>shop</span>
+          </div>
+          <Text className="deal-summary-note">
+            Nên đăng sớm để kịp khung mức hoa hồng
+          </Text>
+        </Card>
+        <Card className="deal-summary-card">
+          <Text className="deal-summary-label">SẢN PHẨM THUỘC CÁC SHOP</Text>
+          <div className="deal-summary-value">
+            <strong>18,4K</strong>
+            <span>SKU</span>
+          </div>
+          <Text className="deal-summary-note">
+            Bấm “Xem sản phẩm” để lọc theo shop
+          </Text>
+        </Card>
+      </section>
+
+      <section className="deal-list-panel" aria-label="Danh sách hoa hồng">
+        <div className="deal-filter-toolbar">
+          <Input
+            className="deal-search-input"
+            value={searchValue}
+            onChange={(event) => {
+              setSearchValue(event.target.value)
+              setCurrentPage(1)
+            }}
+            prefix={<SearchOutlined />}
+            placeholder={
+              activeTab === 'shops'
+                ? 'Tìm tên shop, link shop trên Shopee...'
+                : 'Tìm tên sản phẩm, shop trên Shopee...'
+            }
+            allowClear
+          />
+          <Select
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            options={[
+              { value: 'all', label: 'Tất cả ngành hàng' },
+              ...categories.map((category) => ({
+                value: category,
+                label: category,
+              })),
+            ]}
+            aria-label="Lọc theo ngành hàng"
+          />
+          <Select
+            value={storeTypeFilter}
+            onChange={setStoreTypeFilter}
+            options={[
+              { value: 'all', label: 'Tất cả loại shop' },
+              { value: 'mall', label: 'Shopee Mall' },
+              { value: 'preferred', label: 'Yêu thích' },
+              { value: 'normal', label: 'Shop thường' },
+            ]}
+            aria-label="Lọc theo loại shop"
+          />
+          <Select
+            value={minXtraFilter}
+            onChange={setMinXtraFilter}
+            options={[
+              { value: 'all', label: 'Xtra tối thiểu: Tất cả' },
+              { value: '20', label: 'Xtra từ 20%' },
+              { value: '30', label: 'Xtra từ 30%' },
+            ]}
+            aria-label="Lọc theo mức hoa hồng"
+          />
+          <Select
+            value={sortBy}
+            onChange={setSortBy}
+            options={[
+              { value: 'xtra-desc', label: 'Sắp xếp: Xtra cao nhất' },
+              { value: 'xtra-asc', label: 'Xtra thấp nhất' },
+              { value: 'expiry', label: 'Sắp hết hạn' },
+            ]}
+            aria-label="Sắp xếp danh sách"
+          />
+          <Button
+            className="deal-refresh-button"
+            icon={<ReloadOutlined />}
+            aria-label="Làm mới danh sách"
+            onClick={() => message.success('Danh sách hoa hồng đã được làm mới')}
+          />
+        </div>
+
+        <div className="deal-quick-filters">
+          <Button
+            type={shopFilter === 'all' ? 'primary' : 'default'}
+            onClick={() => setShopFilter('all')}
+          >
+            Tất cả shop (312)
+          </Button>
+          <Button
+            type={shopFilter === 'expiring' ? 'primary' : 'default'}
+            onClick={() => setShopFilter('expiring')}
+          >
+            Sắp hết hạn (14)
+          </Button>
+          <Button
+            type={shopFilter === 'high-xtra' ? 'primary' : 'default'}
+            onClick={() => setShopFilter('high-xtra')}
+          >
+            Xtra cao (&gt;20%)
+          </Button>
+          <Button
+            type={shopFilter === 'mall' ? 'primary' : 'default'}
+            onClick={() => setShopFilter('mall')}
+          >
+            Shopee Mall
+          </Button>
+        </div>
+
+        <div className="deal-table-toolbar">
+          <Checkbox
+            checked={
+              activeTab === 'shops'
+                ? allVisibleShopsSelected
+                : allVisibleProductsSelected
+            }
+            indeterminate={
+              activeTab === 'shops'
+                ? selectedShopKeys.length > 0 && !allVisibleShopsSelected
+                : selectedProductKeys.length > 0 && !allVisibleProductsSelected
+            }
+            onChange={(event) => {
+              if (activeTab === 'shops') {
+                setSelectedShopKeys((current) =>
+                  event.target.checked
+                    ? [...new Set([...current, ...visibleShopKeys])]
+                    : current.filter((key) => !visibleShopKeys.includes(key)),
+                )
+              } else {
+                setSelectedProductKeys((current) =>
+                  event.target.checked
+                    ? [...new Set([...current, ...visibleProductKeys])]
+                    : current.filter((key) => !visibleProductKeys.includes(key)),
+                )
+              }
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: '#64748b', fontSize: 10, fontWeight: 800, letterSpacing: 0.45 }}>
-                {card.label}
-              </Text>
-              {card.badge && (
-                <span
-                  style={{
-                    background: index === 0 ? '#dcfce7' : '#f1f5f9',
-                    color: index === 0 ? '#16a34a' : '#64748b',
-                    borderRadius: 10,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    padding: '1px 5px',
-                  }}
-                >
-                  {card.badge}
-                </span>
-              )}
-            </div>
-            <div style={{ marginTop: 6, display: 'flex', alignItems: 'baseline', gap: 4 }}>
-              <span style={{ color: '#0f172a', fontSize: 20, lineHeight: 1, fontWeight: 800 }}>{card.value}</span>
-              {card.sub && <span style={{ color: '#64748b', fontSize: 10 }}>{card.sub}</span>}
-            </div>
-            {card.footer && (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 10,
-                  right: 10,
-                  bottom: 7,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  color: '#64748b',
-                  fontSize: 10,
-                  borderTop: '1px solid #f1f5f9',
-                  paddingTop: 5,
-                }}
-              >
-                <span>{card.footer}</span>
-                {index === 0 && <span style={{ color: '#3b82f6' }}>◆</span>}
-                {index === 1 && miniSparkline()}
-                {index === 3 && <span style={{ color: '#ef4444' }}>↗</span>}
-                {index === 4 && <span style={{ color: '#ef4444' }}>Theo Link ·</span>}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div
-        style={{
-          background: '#fff',
-          border: '1px solid #edf0f3',
-          borderRadius: 5,
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            height: 42,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 10px',
-            borderBottom: '1px solid #edf0f3',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ color: '#94a3b8', fontSize: 12 }}>▥</span>
-            <Text style={{ fontSize: 12 }}>Tìm tên sản phẩm Shopee SKU, link gốc Shopee, Shop Mall/Preferred, hình...</Text>
-            <span
-              style={{
-                height: 18,
-                borderRight: '1px solid #e2e8f0',
-                marginLeft: 4,
-              }}
-            />
-          </div>
-          <Space size={5}>
-            <Select size="small" value="hot" style={{ width: 112 }} options={[{ value: 'hot', label: 'Tất cả ngành hàng' }]} />
-            <Select size="small" value="20" style={{ width: 118 }} options={[{ value: '20', label: '-20% (Hot Spike)' }]} />
-            <Select size="small" value="mall" style={{ width: 138 }} options={[{ value: 'mall', label: 'Shopee Mall & Yêu thích' }]} />
-            <Button size="small" icon={<ReloadOutlined />} style={{ height: 24, width: 28, padding: 0 }} />
-            <Button size="small" style={{ height: 26, fontSize: 11 }}>Bộ Lọc Nâng Cao</Button>
-          </Space>
-        </div>
-
-        <div
-          style={{
-            height: 39,
-            display: 'flex',
-            alignItems: 'center',
-            padding: '0 10px',
-            borderBottom: '1px solid #edf0f3',
-            gap: 8,
-          }}
-        >
-          <Button
-            type={dealFilter === 'all' ? 'primary' : 'default'}
-            size="small"
-            style={{ height: 30, borderRadius: 3, fontWeight: 700, fontSize: 12 }}
-            onClick={() => setDealFilter('all')}
-          >
-            Tất cả Deal Xtra
-          </Button>
-          <Button
-            size="small"
-            icon={<span>🔥</span>}
-            style={{ height: 30, borderRadius: 3, fontSize: 12 }}
-            onClick={() => setDealFilter('flash')}
-          >
-            Sắp Cháy Hàng (Flash Rush)
-          </Button>
-          <Tag color="orange" style={{ margin: 0, height: 30, lineHeight: '28px', borderRadius: 3, fontSize: 12 }}>
-            📈 Hoa Hồng Đột Biến (&gt;25%)
-          </Tag>
-        </div>
-
-        <div
-          style={{
-            height: 34,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 10px',
-            color: '#64748b',
-            fontSize: 11,
-          }}
-        >
-          <Checkbox
-            checked={selectedRowKeys.length === DEAL_PRODUCTS.length}
-            onChange={(event) =>
-              setSelectedRowKeys(event.target.checked ? DEAL_PRODUCTS.map((item) => item.key) : [])
-            }
-          >
-            Chọn toàn bộ (5 / 1,428 sản phẩm trên)
+            Chọn toàn bộ (
+            {activeTab === 'shops'
+              ? selectedShopKeys.length
+              : selectedProductKeys.length}{' '}
+            / {activeTab === 'shops' ? 312 : '1,428'}{' '}
+            {activeTab === 'shops' ? 'shop' : 'sản phẩm'} trên trang)
           </Checkbox>
-          <Text type="secondary" style={{ fontSize: 11 }}>⌖ Xuất File CSV / Sub_ID</Text>
+          <Button
+            type="link"
+            icon={<DownloadOutlined />}
+            onClick={handleExport}
+          >
+            Xuất file CSV / Sub_ID
+          </Button>
         </div>
 
-        <Table<DealProduct>
-          rowKey="key"
-          columns={columns}
-          dataSource={DEAL_PRODUCTS}
-          pagination={false}
-          scroll={{ x: 1050 }}
-          size="small"
-          style={{ borderTop: '1px solid #edf0f3' }}
-          rowClassName={() => 'deal-hunting-row'}
-        />
-
-        <div
-          style={{
-            height: 38,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 10px',
-            borderTop: '1px solid #edf0f3',
-          }}
-        >
-          <Text type="secondary" style={{ fontSize: 11 }}>Hiển thị 1 - 5 · Dữ liệu cập nhật 14s</Text>
-          <Space size={5}>
-            <Button size="small" disabled style={{ height: 24, minWidth: 24, paddingInline: 6 }}>‹</Button>
-            <Button size="small" type="primary" style={{ height: 24, minWidth: 24, paddingInline: 6 }}>1</Button>
-            <Button size="small" style={{ height: 24, minWidth: 24, paddingInline: 6 }}>2</Button>
-            <Button size="small" style={{ height: 24, minWidth: 24, paddingInline: 6 }}>3</Button>
-            <Text style={{ fontSize: 11 }}>...</Text>
-            <Button size="small" style={{ height: 24, minWidth: 24, paddingInline: 6 }}>58</Button>
-            <Button size="small" style={{ height: 24, minWidth: 24, paddingInline: 6 }}>›</Button>
-          </Space>
+        <div className="deal-table-scroll">
+          {activeTab === 'shops' ? (
+            <Table<DealShop>
+              rowKey="key"
+              columns={shopColumns}
+              dataSource={filteredShops}
+              pagination={false}
+              scroll={{ x: 1047 }}
+              size="small"
+              rowClassName={(shop) =>
+                selectedShopKeys.includes(shop.key)
+                  ? 'deal-hunting-row deal-hunting-row-selected'
+                  : 'deal-hunting-row'
+              }
+            />
+          ) : (
+            <Table<DealProduct>
+              rowKey="key"
+              columns={productColumns}
+              dataSource={filteredProducts}
+              pagination={false}
+              scroll={{ x: 1047 }}
+              size="small"
+              rowClassName={(product) =>
+                selectedProductKeys.includes(product.key)
+                  ? 'deal-hunting-row deal-hunting-row-selected'
+                  : 'deal-hunting-row'
+              }
+            />
+          )}
         </div>
-      </div>
-    </div>
+
+        <footer className="deal-pagination-footer">
+          <Text>
+            Hiển thị {activeRowsCount ? (currentPage - 1) * 6 + 1 : 0}–
+            {(currentPage - 1) * 6 + activeRowsCount} · Dữ liệu cập nhật 14 giây trước
+          </Text>
+          <Pagination
+            size="small"
+            current={currentPage}
+            pageSize={6}
+            total={totalRecords}
+            showSizeChanger={false}
+            onChange={setCurrentPage}
+          />
+        </footer>
+      </section>
+    </main>
   )
 }

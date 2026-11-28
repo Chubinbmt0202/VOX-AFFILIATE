@@ -27,11 +27,116 @@ export interface DealProduct {
   isObsidian?: boolean
 }
 
+export interface DealShop {
+  key: string
+  name: string
+  storeType: 'mall' | 'preferred' | 'normal'
+  category: string
+  commissionBase: number
+  commissionShopXtra: number
+  commissionTotal: number
+  daysRemaining: number
+  activePeriod: string
+  rating: number
+  followers: string
+  productCount: number
+  isSelected?: boolean
+}
+
 export const DEAL_FILTER_TAGS = [
   { key: 'all', label: 'Tất cả Deal Xtra' },
   { key: 'flash', label: '🔥 Sắp Cháy Hàng (Flash Rush)' },
   { key: 'spike', label: '📈 Hoa Hồng Đột Biến (>25%)' },
 ] as const
+
+export const DEAL_SHOPS: DealShop[] = [
+  {
+    key: 'lock-lock',
+    name: 'Lock&Lock Official Store',
+    storeType: 'mall',
+    category: 'Gia dụng & nhà bếp',
+    commissionBase: 10,
+    commissionShopXtra: 15,
+    commissionTotal: 25,
+    daysRemaining: 33,
+    activePeriod: '01/12 – 31/12',
+    rating: 4.9,
+    followers: '1.2M',
+    productCount: 142,
+    isSelected: true,
+  },
+  {
+    key: 'dermcare',
+    name: 'DermCare Vietnam Official',
+    storeType: 'preferred',
+    category: 'Mỹ phẩm & skincare',
+    commissionBase: 11.5,
+    commissionShopXtra: 24,
+    commissionTotal: 35.5,
+    daysRemaining: 7,
+    activePeriod: '25/11 – 01/12',
+    rating: 4.95,
+    followers: '860K',
+    productCount: 86,
+  },
+  {
+    key: 'sonic-care',
+    name: 'Sonic Care Tech Global',
+    storeType: 'preferred',
+    category: 'Chăm sóc cá nhân',
+    commissionBase: 10,
+    commissionShopXtra: 18,
+    commissionTotal: 28,
+    daysRemaining: 2,
+    activePeriod: '29/11 – 01/12',
+    rating: 4.88,
+    followers: '82K',
+    productCount: 38,
+  },
+  {
+    key: 'baseus',
+    name: 'Baseus Flagship Store',
+    storeType: 'mall',
+    category: 'Điện tử & phụ kiện',
+    commissionBase: 11,
+    commissionShopXtra: 17.5,
+    commissionTotal: 28.5,
+    daysRemaining: 17,
+    activePeriod: '15/11 – 15/12',
+    rating: 4.92,
+    followers: '1.2M',
+    productCount: 215,
+  },
+  {
+    key: 'ergomaster',
+    name: 'ErgoMaster Official',
+    storeType: 'mall',
+    category: 'Nội thất & bàn ghế',
+    commissionBase: 11.5,
+    commissionShopXtra: 19,
+    commissionTotal: 30.5,
+    daysRemaining: 22,
+    activePeriod: '10/11 – 20/12',
+    rating: 4.96,
+    followers: '302K',
+    productCount: 24,
+  },
+  {
+    key: 'vu-xuan-anh',
+    name: 'Vũ Xuân Anh Store',
+    storeType: 'preferred',
+    category: 'Thời trang',
+    commissionBase: 10,
+    commissionShopXtra: 12,
+    commissionTotal: 22,
+    daysRemaining: 12,
+    activePeriod: '21/11 – 10/12',
+    rating: 4.8,
+    followers: '48K',
+    productCount: 63,
+    isSelected: true,
+  },
+]
 
 export const DEAL_PRODUCTS: DealProduct[] = [
   {
