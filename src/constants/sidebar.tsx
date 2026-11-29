@@ -61,7 +61,7 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
       {
         key: 'ai-batch-render',
         icon: <DesktopOutlined />,
-        label: 'Render Hàng Loạt AI',
+        label: 'Render ảnh sản phẩm',
       },
     ],
   },
