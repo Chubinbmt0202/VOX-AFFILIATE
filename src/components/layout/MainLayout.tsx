@@ -8,6 +8,7 @@ import { LinkSubIdPage } from '../../pages/LinkSubIdPage'
 import { MediaLibraryPage } from '../../pages/MediaLibraryPage'
 import { RenderProductPage } from '../../pages/RenderProductPage'
 import { PublisherPage } from '../../pages/PublisherPage'
+import { DashboardPage } from '../../pages/DashboardPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -80,7 +81,9 @@ export function MainLayout({ children }: MainLayoutProps) {
         >
           <PageBreadcrumb selectedKey={selectedKey} />
           <div style={{ marginTop: 16 }}>
-            {selectedKey === 'shopee-api-settings' ? (
+            {selectedKey === 'dashboard' ? (
+              <DashboardPage />
+            ) : selectedKey === 'shopee-api-settings' ? (
               <ShopeeApiSettingsPage />
             ) : selectedKey === 'deal-hunting' ? (
               <DealHuntingPage />

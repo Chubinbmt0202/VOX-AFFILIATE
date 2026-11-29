@@ -76,11 +76,6 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
     label: 'TÀI CHÍNH & HẠ TẦNG',
     children: [
       {
-        key: 'reconciliation-roi',
-        icon: <WalletOutlined />,
-        label: 'Đối soát & ROI Ads',
-      },
-      {
         key: 'shopee-api-settings',
         icon: <SlidersOutlined />,
         label: 'Cài đặt & Liên kết API',
