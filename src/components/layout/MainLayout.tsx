@@ -6,6 +6,7 @@ import { ShopeeApiSettingsPage } from '../../pages/ShopeeApiSettingsPage'
 import { DealHuntingPage } from '../../pages/DealHuntingPage'
 import { LinkSubIdPage } from '../../pages/LinkSubIdPage'
 import { MediaLibraryPage } from '../../pages/MediaLibraryPage'
+import { RenderProductPage } from '../../pages/RenderProductPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -86,6 +87,8 @@ export function MainLayout({ children }: MainLayoutProps) {
               <LinkSubIdPage />
             ) : selectedKey === 'media-library' ? (
               <MediaLibraryPage />
+            ) : selectedKey === 'ai-batch-render' ? (
+              <RenderProductPage />
             ) : (
               children
             )}
