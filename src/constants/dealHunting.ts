@@ -40,7 +40,6 @@ export interface DealShop {
   rating: number
   followers: string
   productCount: number
-  isSelected?: boolean
 }
 
 export const DEAL_FILTER_TAGS = [
@@ -63,7 +62,6 @@ export const DEAL_SHOPS: DealShop[] = [
     rating: 4.9,
     followers: '1.2M',
     productCount: 142,
-    isSelected: true,
   },
   {
     key: 'dermcare',
@@ -134,7 +132,6 @@ export const DEAL_SHOPS: DealShop[] = [
     rating: 4.8,
     followers: '48K',
     productCount: 63,
-    isSelected: true,
   },
 ]
 

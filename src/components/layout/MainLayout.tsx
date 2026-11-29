@@ -4,6 +4,7 @@ import { Grid, Layout } from 'antd'
 import { DEFAULT_SIDEBAR_KEY } from '../../constants/sidebar'
 import { ShopeeApiSettingsPage } from '../../pages/ShopeeApiSettingsPage'
 import { DealHuntingPage } from '../../pages/DealHuntingPage'
+import { LinkSubIdPage } from '../../pages/LinkSubIdPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -80,6 +81,8 @@ export function MainLayout({ children }: MainLayoutProps) {
               <ShopeeApiSettingsPage />
             ) : selectedKey === 'deal-hunting' ? (
               <DealHuntingPage />
+            ) : selectedKey === 'link-subid' ? (
+              <LinkSubIdPage />
             ) : (
               children
             )}

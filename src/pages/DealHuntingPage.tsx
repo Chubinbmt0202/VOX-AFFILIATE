@@ -3,7 +3,7 @@ import {
   App as AntdApp,
   Button,
   Card,
-  Checkbox,
+  Drawer,
   Input,
   Pagination,
   Select,
@@ -96,11 +96,8 @@ export function DealHuntingPage() {
   const [storeTypeFilter, setStoreTypeFilter] = useState('all')
   const [minXtraFilter, setMinXtraFilter] = useState('all')
   const [sortBy, setSortBy] = useState('xtra-desc')
-  const [selectedShopKeys, setSelectedShopKeys] = useState<string[]>(
-    () => DEAL_SHOPS.filter((shop) => shop.isSelected).map((shop) => shop.key),
-  )
-  const [selectedProductKeys, setSelectedProductKeys] = useState<string[]>([])
   const [currentPage, setCurrentPage] = useState(1)
+  const [detailProduct, setDetailProduct] = useState<DealProduct | null>(null)
 
   const filteredShops = [...DEAL_SHOPS]
     .filter((shop) => {
@@ -161,27 +158,6 @@ export function DealHuntingPage() {
     activeTab === 'shops' ? filteredShops.length : filteredProducts.length
   const totalRecords = activeTab === 'shops' ? 312 : 1428
 
-  const visibleShopKeys = filteredShops.map((shop) => shop.key)
-  const allVisibleShopsSelected =
-    visibleShopKeys.length > 0 &&
-    visibleShopKeys.every((key) => selectedShopKeys.includes(key))
-  const visibleProductKeys = filteredProducts.map((product) => product.key)
-  const allVisibleProductsSelected =
-    visibleProductKeys.length > 0 &&
-    visibleProductKeys.every((key) => selectedProductKeys.includes(key))
-
-  const toggleShopSelection = (key: string, checked: boolean) => {
-    setSelectedShopKeys((current) =>
-      checked ? [...new Set([...current, key])] : current.filter((item) => item !== key),
-    )
-  }
-
-  const toggleProductSelection = (key: string, checked: boolean) => {
-    setSelectedProductKeys((current) =>
-      checked ? [...new Set([...current, key])] : current.filter((item) => item !== key),
-    )
-  }
-
   const handleExport = () => {
     const header =
       activeTab === 'shops'
@@ -233,37 +209,11 @@ export function DealHuntingPage() {
     }
   }
 
+  const handleCopyProductLink = (product: DealProduct) => {
+    message.warning(`Chưa có URL Shopee để lấy link cho ${product.name}`)
+  }
+
   const shopColumns: TableColumnsType<DealShop> = [
-    {
-      title: (
-        <Checkbox
-          checked={allVisibleShopsSelected}
-          indeterminate={
-            selectedShopKeys.length > 0 && !allVisibleShopsSelected
-          }
-          onChange={(event) =>
-            setSelectedShopKeys((current) =>
-              event.target.checked
-                ? [...new Set([...current, ...visibleShopKeys])]
-                : current.filter((key) => !visibleShopKeys.includes(key)),
-            )
-          }
-          aria-label="Chọn tất cả gian hàng"
-        />
-      ),
-      key: 'select',
-      width: 42,
-      align: 'center',
-      render: (_, shop) => (
-        <Checkbox
-          checked={selectedShopKeys.includes(shop.key)}
-          onChange={(event) =>
-            toggleShopSelection(shop.key, event.target.checked)
-          }
-          aria-label={`Chọn ${shop.name}`}
-        />
-      ),
-    },
     {
       title: 'GIAN HÀNG',
       key: 'shop',
@@ -403,41 +353,16 @@ export function DealHuntingPage() {
 
   const productColumns: TableColumnsType<DealProduct> = [
     {
-      title: (
-        <Checkbox
-          checked={allVisibleProductsSelected}
-          indeterminate={
-            selectedProductKeys.length > 0 && !allVisibleProductsSelected
-          }
-          onChange={(event) =>
-            setSelectedProductKeys((current) =>
-              event.target.checked
-                ? [...new Set([...current, ...visibleProductKeys])]
-                : current.filter((key) => !visibleProductKeys.includes(key)),
-            )
-          }
-          aria-label="Chọn tất cả sản phẩm"
-        />
-      ),
-      key: 'select',
-      width: 42,
-      align: 'center',
-      render: (_, product) => (
-        <Checkbox
-          checked={selectedProductKeys.includes(product.key)}
-          onChange={(event) =>
-            toggleProductSelection(product.key, event.target.checked)
-          }
-          aria-label={`Chọn ${product.name}`}
-        />
-      ),
-    },
-    {
       title: 'SẢN PHẨM & GIAN HÀNG',
       key: 'product',
       width: 320,
       render: (_, product) => (
-        <div className="deal-product-cell">
+        <button
+          type="button"
+          className="deal-product-cell deal-product-trigger"
+          aria-label={`Xem chi tiết ${product.name}`}
+          onClick={() => setDetailProduct(product)}
+        >
           <ProductThumbnail product={product} />
           <div className="deal-shop-copy">
             <Text className="deal-shop-name" ellipsis title={product.name}>
@@ -447,7 +372,7 @@ export function DealHuntingPage() {
               {product.store}
             </Text>
           </div>
-        </div>
+        </button>
       ),
     },
     {
@@ -502,12 +427,13 @@ export function DealHuntingPage() {
       key: 'actions',
       width: 125,
       fixed: 'right',
-      render: () => (
+      render: (_, product) => (
         <Button
           className="deal-link-button"
           type="primary"
           size="small"
           icon={<LinkOutlined />}
+          onClick={() => void handleCopyProductLink(product)}
         >
           Lấy link
         </Button>
@@ -694,40 +620,6 @@ export function DealHuntingPage() {
         </div>
 
         <div className="deal-table-toolbar">
-          <Checkbox
-            checked={
-              activeTab === 'shops'
-                ? allVisibleShopsSelected
-                : allVisibleProductsSelected
-            }
-            indeterminate={
-              activeTab === 'shops'
-                ? selectedShopKeys.length > 0 && !allVisibleShopsSelected
-                : selectedProductKeys.length > 0 && !allVisibleProductsSelected
-            }
-            onChange={(event) => {
-              if (activeTab === 'shops') {
-                setSelectedShopKeys((current) =>
-                  event.target.checked
-                    ? [...new Set([...current, ...visibleShopKeys])]
-                    : current.filter((key) => !visibleShopKeys.includes(key)),
-                )
-              } else {
-                setSelectedProductKeys((current) =>
-                  event.target.checked
-                    ? [...new Set([...current, ...visibleProductKeys])]
-                    : current.filter((key) => !visibleProductKeys.includes(key)),
-                )
-              }
-            }}
-          >
-            Chọn toàn bộ (
-            {activeTab === 'shops'
-              ? selectedShopKeys.length
-              : selectedProductKeys.length}{' '}
-            / {activeTab === 'shops' ? 312 : '1,428'}{' '}
-            {activeTab === 'shops' ? 'shop' : 'sản phẩm'} trên trang)
-          </Checkbox>
           <Button
             type="link"
             icon={<DownloadOutlined />}
@@ -746,11 +638,7 @@ export function DealHuntingPage() {
               pagination={false}
               scroll={{ x: 1047 }}
               size="small"
-              rowClassName={(shop) =>
-                selectedShopKeys.includes(shop.key)
-                  ? 'deal-hunting-row deal-hunting-row-selected'
-                  : 'deal-hunting-row'
-              }
+              rowClassName="deal-hunting-row"
             />
           ) : (
             <Table<DealProduct>
@@ -760,11 +648,7 @@ export function DealHuntingPage() {
               pagination={false}
               scroll={{ x: 1047 }}
               size="small"
-              rowClassName={(product) =>
-                selectedProductKeys.includes(product.key)
-                  ? 'deal-hunting-row deal-hunting-row-selected'
-                  : 'deal-hunting-row'
-              }
+              rowClassName="deal-hunting-row"
             />
           )}
         </div>
@@ -784,6 +668,93 @@ export function DealHuntingPage() {
           />
         </footer>
       </section>
+
+      <Drawer
+        open={detailProduct !== null}
+        onClose={() => setDetailProduct(null)}
+        title="Chi tiết sản phẩm"
+        width={520}
+        className="deal-product-detail-drawer"
+        footer={
+          detailProduct && (
+            <div className="deal-product-detail-actions">
+              <Button type="primary" icon={<LinkOutlined />} onClick={() => void handleCopyProductLink(detailProduct)}>
+                Lấy link sản phẩm
+              </Button>
+              <Button onClick={() => setDetailProduct(null)}>Đóng</Button>
+            </div>
+          )
+        }
+        destroyOnHidden
+      >
+        {detailProduct && (
+          <div className="deal-product-detail">
+            <div className="deal-product-detail-heading">
+              <ProductThumbnail product={detailProduct} />
+              <div>
+                <Text strong>{detailProduct.name}</Text>
+                <Text className="deal-product-detail-store">{detailProduct.store}</Text>
+                <Tag color={detailProduct.storeType === 'mall' ? 'blue' : 'green'}>
+                  {storeTypeLabel(detailProduct.storeType)}
+                </Tag>
+              </div>
+            </div>
+
+            <section className="deal-product-detail-price">
+              <div>
+                <Text>Giá hiện tại</Text>
+                <strong>{currency(detailProduct.price)}</strong>
+                <Text className="deal-product-detail-old-price">
+                  <s>{currency(detailProduct.originalPrice)}</s> · giảm {detailProduct.discountPct}%
+                </Text>
+              </div>
+              {detailProduct.hasVoucher && <Tag color="orange">{detailProduct.hasVoucher}</Tag>}
+            </section>
+
+            <section className="deal-product-detail-stats" aria-label="Thống kê sản phẩm">
+              <div><Text>Hoa hồng tổng</Text><strong>{percent(detailProduct.commissionTotal)}</strong></div>
+              <div><Text>Đang bán / ngày</Text><strong>{detailProduct.salesPerDay.toLocaleString('vi-VN')}</strong></div>
+              <div><Text>Tỷ lệ chuyển đổi</Text><strong>{percent(detailProduct.convRate)}</strong></div>
+              <div><Text>Đánh giá</Text><strong>★ {detailProduct.rating} <small>({detailProduct.ratingCount.toLocaleString('vi-VN')})</small></strong></div>
+            </section>
+
+            <section className="deal-product-detail-section">
+              <h3>Chi tiết hoa hồng</h3>
+              <div className="deal-product-detail-commission">
+                <div><span>Hoa hồng Shopee</span><strong>{percent(detailProduct.commissionBase)}</strong></div>
+                <div><span>Shop Xtra</span><strong>+{percent(detailProduct.commissionXtra)}</strong></div>
+                <div className="total"><span>Tổng hoa hồng</span><strong>{percent(detailProduct.commissionTotal)}</strong></div>
+              </div>
+              <Text className="deal-product-detail-estimate">
+                Ước tính {currency(detailProduct.commissionTotalXtra)} hoa hồng theo dữ liệu hiện tại
+              </Text>
+            </section>
+
+            <section className="deal-product-detail-section">
+              <h3>Tình trạng kho</h3>
+              <div className="deal-product-detail-stock">
+                <span>{detailProduct.stock.toLocaleString('vi-VN')} / {detailProduct.stockMax.toLocaleString('vi-VN')} sản phẩm</span>
+                <span>{detailProduct.stockStatus === 'hot' ? 'Bán chạy' : detailProduct.stockStatus === 'low' ? 'Sắp hết' : 'Còn hàng'}</span>
+              </div>
+              <div className="deal-product-detail-stock-bar">
+                <span style={{ width: `${Math.min(100, (detailProduct.stock / detailProduct.stockMax) * 100)}%` }} />
+              </div>
+            </section>
+
+            <section className="deal-product-detail-section">
+              <h3>Thông tin sản phẩm</h3>
+              <div className="deal-product-detail-meta">
+                <div><span>Gian hàng</span><strong>{detailProduct.store}</strong></div>
+                <div><span>Đánh giá</span><strong>{detailProduct.rating} / 5 · {detailProduct.ratingCount.toLocaleString('vi-VN')} lượt</strong></div>
+                <div><span>Tỷ lệ hoàn hàng</span><strong>{percent(detailProduct.returnRate)}</strong></div>
+              </div>
+              <div className="deal-product-detail-tags">
+                {detailProduct.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}
+              </div>
+            </section>
+          </div>
+        )}
+      </Drawer>
     </main>
   )
 }
