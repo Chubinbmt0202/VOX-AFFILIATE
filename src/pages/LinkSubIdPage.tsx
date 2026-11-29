@@ -1,3 +1,4 @@
+import './LinkSubIdPage.css'
 import { useMemo, useState } from 'react'
 import {
   App as AntdApp,

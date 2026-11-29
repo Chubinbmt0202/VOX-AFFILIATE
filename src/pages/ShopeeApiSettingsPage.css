@@ -1,0 +1,698 @@
+.social-settings-page {
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #1f2937;
+}
+
+.settings-page-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+
+.settings-page-header .eyebrow {
+  color: #3158e8;
+  font-size: var(--vox-font-size-base);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.settings-page-header .ant-typography {
+  margin: 0;
+}
+
+.settings-page-header h3.ant-typography {
+  color: #202633;
+  font-size: 23px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.settings-intro {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+  line-height: 1.5;
+}
+
+.connection-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stat-card.ant-card,
+.account-group.ant-card,
+.preferences-card.ant-card,
+.activity-card.ant-card {
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.stat-card .ant-card-body {
+  min-height: 64px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+.stat-label {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
+.stat-value {
+  color: #202633;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.stat-value.stat-warning {
+  color: #a64b00;
+}
+
+.accounts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-group.ant-card .ant-card-body {
+  padding: 0 15px;
+}
+
+.account-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 59px;
+  border-bottom: 1px solid #e8ebf0;
+}
+
+.social-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex: 0 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 15px;
+}
+
+.social-icon-facebook {
+  background: #2852df;
+}
+
+.social-icon-instagram {
+  background: #cf235c;
+}
+
+.social-icon-threads {
+  background: #1e222b;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.account-group-title {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.account-name {
+  color: #202633;
+  font-size: var(--vox-font-size-base);
+  font-weight: 700;
+}
+
+.account-group-description {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+  line-height: 1.3;
+}
+
+.add-account-button.ant-btn {
+  height: 30px;
+  padding-inline: 11px;
+  border-radius: 7px;
+  font-size: var(--vox-font-size-base);
+}
+
+.account-group-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.social-account-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 58px;
+  padding: 8px 0;
+}
+
+.social-account-row + .social-account-row {
+  border-top: 1px solid #e8ebf0;
+}
+
+.account-detail-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-detail-trigger:hover .social-account-name {
+  color: #3158e8;
+}
+
+.account-detail-trigger:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #3158e8;
+  outline-offset: 3px;
+}
+
+.account-avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: var(--vox-font-size-base);
+  font-weight: 700;
+}
+
+.social-account-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.social-account-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.social-account-name {
+  color: #202633;
+  font-size: var(--vox-font-size-base);
+  font-weight: 600;
+}
+
+.account-label-tag.ant-tag {
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  font-size: var(--vox-font-size-base);
+  line-height: 20px;
+}
+
+.social-account-details,
+.social-account-notice {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+  line-height: 1.35;
+}
+
+.social-account-notice {
+  color: #53617a;
+}
+
+.social-account-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.social-account-actions .ant-btn {
+  height: 30px;
+  padding-inline: 11px;
+  border-radius: 7px;
+  font-size: var(--vox-font-size-base);
+}
+
+.social-settings-page .ant-btn-primary {
+  border-color: #3158e8;
+  background: #3158e8;
+}
+
+.social-settings-page .ant-btn-primary:hover {
+  border-color: #2348d2 !important;
+  background: #2348d2 !important;
+}
+
+.preferences-card.ant-card .ant-card-body,
+.activity-card.ant-card .ant-card-body {
+  padding: 13px 14px;
+}
+
+.section-title {
+  display: block;
+  color: #202633;
+  font-size: var(--vox-font-size-base);
+  font-weight: 700;
+}
+
+.preferences-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.preferences-list .ant-checkbox-wrapper {
+  color: #303847;
+  font-size: var(--vox-font-size-base);
+}
+
+.preferences-list .ant-checkbox-inner {
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+}
+
+.preferences-list .ant-checkbox-checked .ant-checkbox-inner {
+  border-color: #3158e8;
+  background: #3158e8;
+}
+
+.activity-list {
+  margin-top: 7px;
+  border-top: 1px solid #e8ebf0;
+}
+
+.activity-row {
+  min-height: 27px;
+  display: grid;
+  grid-template-columns: 120px 85px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #edf0f4;
+  font-size: var(--vox-font-size-base);
+}
+
+.activity-row:last-child {
+  border-bottom: 0;
+}
+
+.activity-time {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
+.activity-platform {
+  color: #202633;
+  font-size: var(--vox-font-size-base);
+  font-weight: 700;
+}
+
+.activity-text {
+  color: #3d4655;
+  font-size: var(--vox-font-size-base);
+}
+
+.privacy-note {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #edf2ff;
+  color: #3158e8;
+  font-size: var(--vox-font-size-base);
+}
+
+.privacy-note .ant-typography {
+  flex: 1;
+  color: #40558f;
+  font-size: inherit;
+  line-height: 1.45;
+}
+
+.privacy-check {
+  color: #3158e8;
+}
+
+.account-details-modal .ant-modal-content {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f5f7fa;
+}
+
+.account-details-modal .ant-modal-body {
+  padding: 14px;
+}
+
+.account-details-modal .ant-btn-primary {
+  border-color: #3158e8;
+  background: #3158e8;
+}
+
+.account-details-modal .ant-btn-primary:hover {
+  border-color: #2348d2 !important;
+  background: #2348d2 !important;
+}
+
+.account-details-modal .ant-checkbox-checked .ant-checkbox-inner {
+  border-color: #3158e8;
+  background: #3158e8;
+}
+
+.account-detail-modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-account-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 82px;
+  padding: 10px 38px 10px 14px;
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.detail-account-avatar {
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
+  font-size: 19px;
+}
+
+.detail-account-heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-account-name {
+  color: #202633;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.detail-account-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.detail-account-tags .ant-tag {
+  margin: 0;
+  font-size: var(--vox-font-size-base);
+  line-height: 20px;
+}
+
+.detail-account-summary {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
+.detail-account-header > .ant-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding-inline: 10px;
+  font-size: var(--vox-font-size-base);
+}
+
+.account-detail-modal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(210px, 1.08fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.detail-main-column,
+.detail-side-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-panel.ant-card {
+  border: 1px solid #e1e6ee;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.detail-panel.ant-card .ant-card-body {
+  padding: 13px 14px;
+}
+
+.detail-panel-title {
+  display: block;
+  margin-bottom: 9px;
+  color: #202633;
+  font-size: var(--vox-font-size-base);
+  font-weight: 700;
+}
+
+.detail-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 12px;
+  row-gap: 9px;
+}
+
+.detail-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.detail-field .ant-typography:first-child {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
+.detail-field .ant-typography:last-child {
+  color: #202633;
+  font-size: var(--vox-font-size-base);
+  overflow-wrap: anywhere;
+}
+
+.posting-settings-panel .detail-panel-title {
+  margin-bottom: 7px;
+}
+
+.detail-input-label {
+  display: block;
+  margin: 7px 0 3px;
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
+.posting-settings-panel .ant-input,
+.posting-settings-panel .ant-input-affix-wrapper {
+  font-size: var(--vox-font-size-base);
+}
+
+.posting-settings-panel .ant-btn {
+  margin-top: 9px;
+  height: 28px;
+  padding-inline: 12px;
+  font-size: var(--vox-font-size-base);
+}
+
+.detail-token-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 3px 0 5px;
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
+.detail-token-heading .ant-typography {
+  font-size: inherit;
+}
+
+.detail-side-column .ant-progress {
+  margin-bottom: 8px;
+}
+
+.detail-side-column .detail-field + .detail-field {
+  margin-top: 5px;
+}
+
+.detail-side-column .ant-checkbox-wrapper {
+  margin-top: 8px;
+  color: #303847;
+  font-size: var(--vox-font-size-base);
+}
+
+.detail-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.detail-scope {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.detail-scope .ant-tag {
+  margin: 0;
+  font-size: var(--vox-font-size-base);
+  line-height: 20px;
+}
+
+.detail-scope .ant-typography,
+.detail-limit-note,
+.disconnect-description {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+  line-height: 1.4;
+}
+
+.detail-limit-note {
+  display: block;
+  margin-top: 5px;
+}
+
+.disconnect-panel.ant-card {
+  border-color: #ffc9ce;
+}
+
+.disconnect-panel .detail-panel-title {
+  margin-bottom: 6px;
+}
+
+.disconnect-description {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.disconnect-panel .ant-btn {
+  height: 28px;
+  font-size: var(--vox-font-size-base);
+}
+
+@media (max-width: 620px) {
+  .social-settings-page {
+    gap: 10px;
+  }
+
+  .settings-page-header h3.ant-typography {
+    font-size: 21px;
+  }
+
+  .connection-stats {
+    gap: 7px;
+  }
+
+  .stat-card .ant-card-body {
+    min-height: 58px;
+    padding: 8px;
+  }
+
+  .stat-label {
+    font-size: var(--vox-font-size-base);
+  }
+
+  .stat-value {
+    font-size: 16px;
+  }
+
+  .account-group.ant-card .ant-card-body {
+    padding-inline: 11px;
+  }
+
+  .account-group-heading {
+    gap: 8px;
+  }
+
+  .add-account-button.ant-btn {
+    padding-inline: 8px;
+    font-size: var(--vox-font-size-base);
+  }
+
+  .social-account-row {
+    flex-wrap: wrap;
+  }
+
+  .account-detail-trigger {
+    flex-basis: calc(100% - 37px);
+  }
+
+  .social-account-actions {
+    width: calc(100% - 37px);
+    justify-content: flex-end;
+    margin-left: 37px;
+  }
+
+  .activity-row {
+    grid-template-columns: 115px 82px minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .account-details-modal .ant-modal-body {
+    padding: 10px;
+  }
+
+  .detail-account-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 10px 34px 10px 10px;
+  }
+
+  .detail-account-heading {
+    flex-basis: calc(100% - 55px);
+  }
+
+  .detail-account-header > .ant-btn {
+    margin-left: 53px;
+  }
+
+  .account-detail-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+

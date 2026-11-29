@@ -1,3 +1,4 @@
+import './MediaLibraryPage.css'
 import { useMemo, useState } from 'react'
 import {
   App as AntdApp,
@@ -249,12 +250,6 @@ export function MediaLibraryPage() {
   return (
     <main className="media-library-page">
       <header className="media-library-header">
-        <div>
-          <Title level={3}>Kho Media Gốc</Title>
-          <Text>
-            Mẫu dùng để render ảnh sản phẩm. Ảnh sau khi render được lưu ở tab Media gốc.
-          </Text>
-        </div>
         <div className="media-library-tabs" role="tablist" aria-label="Loại media">
           <button
             type="button"
@@ -281,7 +276,7 @@ export function MediaLibraryPage() {
             Mẫu render <span>24</span>
           </button>
           <Button type="primary" onClick={() => setIsAddModalOpen(true)}>
-            {mediaTab === 'templates' ? '+ Thêm mẫu mới' : '+ Thêm media'}
+            {mediaTab === 'templates' ? 'Thêm mẫu render' : 'Thêm media gốc'}
           </Button>
         </div>
       </header>

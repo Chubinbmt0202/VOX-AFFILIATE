@@ -1,3 +1,4 @@
+import './MediaOriginalsTab.css'
 import { useState } from 'react'
 import { App as AntdApp, Button, Input, Select, Tag, Typography } from 'antd'
 import {
@@ -274,7 +275,7 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
     null
 
   return (
-    <>
+    <div className="media-originals-page">
       <section className="media-original-stats" aria-label="Thống kê media gốc">
         <article><Text>SẢN PHẨM CÓ ẢNH</Text><strong>148</strong><small>Thời trang 92 · Chưa quay 56</small></article>
         <article><Text>ẢNH ĐÃ RENDER</Text><strong>1.286</strong><small>Đang dùng: 331 ảnh</small></article>
@@ -513,6 +514,6 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
           </aside>
         )}
       </section>
-    </>
+    </div>
   )
 }

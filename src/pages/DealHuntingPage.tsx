@@ -1,3 +1,4 @@
+import './DealHuntingPage.css'
 import { useState } from 'react'
 import {
   App as AntdApp,
