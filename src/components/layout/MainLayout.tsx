@@ -7,6 +7,7 @@ import { DealHuntingPage } from '../../pages/DealHuntingPage'
 import { LinkSubIdPage } from '../../pages/LinkSubIdPage'
 import { MediaLibraryPage } from '../../pages/MediaLibraryPage'
 import { RenderProductPage } from '../../pages/RenderProductPage'
+import { PublisherPage } from '../../pages/PublisherPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -89,6 +90,8 @@ export function MainLayout({ children }: MainLayoutProps) {
               <MediaLibraryPage />
             ) : selectedKey === 'ai-batch-render' ? (
               <RenderProductPage />
+            ) : selectedKey === 'auto-schedule' ? (
+              <PublisherPage />
             ) : (
               children
             )}

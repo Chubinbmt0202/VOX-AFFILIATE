@@ -26,11 +26,6 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
         icon: <AppstoreOutlined />,
         label: 'Tổng quan điều hành',
       },
-      {
-        key: 'realtime-funnel',
-        icon: <BarChartOutlined />,
-        label: 'Báo cáo Realtime & Phễu',
-      },
     ],
   },
   {
@@ -70,19 +65,9 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
     label: 'PHÂN PHỐI ĐA KÊNH',
     children: [
       {
-        key: 'proxy-matrix',
-        icon: <ClusterOutlined />,
-        label: 'Quản lý TK & Proxy Matrix',
-      },
-      {
         key: 'auto-schedule',
         icon: <CalendarOutlined />,
-        label: 'Lịch Đăng Bài Tự Động',
-      },
-      {
-        key: 'bot-seeding',
-        icon: <RobotOutlined />,
-        label: 'Cấu hình Bot & Seeding',
+        label: 'Đăng bài',
       },
     ],
   },
