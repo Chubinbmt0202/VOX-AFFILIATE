@@ -248,6 +248,20 @@
   color: #53617a;
 }
 
+.threads-accounts-state {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 12px 0;
+}
+
+.threads-accounts-state .ant-empty-description {
+  color: #687386;
+  font-size: var(--vox-font-size-base);
+}
+
 .social-account-actions {
   display: flex;
   flex: 0 0 auto;
