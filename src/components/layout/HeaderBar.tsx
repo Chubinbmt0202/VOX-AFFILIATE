@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import {
+  App as AntdApp,
   Avatar,
   Badge,
   Button,
@@ -18,6 +19,7 @@ import {
   SettingOutlined,
   UserOutlined,
 } from '@ant-design/icons'
+import { clearAccessToken, getAccessToken } from '../../authToken'
 
 const { Header } = Layout
 
@@ -26,6 +28,7 @@ export interface HeaderBarProps {
   onSearchChange?: (value: string) => void
   showMenuTrigger?: boolean
   onToggleSidebar?: () => void
+  onLogout: () => void
 }
 
 const userMenuItems: MenuProps['items'] = [
@@ -55,8 +58,54 @@ export function HeaderBar({
   onSearchChange,
   showMenuTrigger = false,
   onToggleSidebar,
+  onLogout,
 }: HeaderBarProps) {
+  const { message } = AntdApp.useApp()
   const searchInputRef = useRef<InputRef>(null)
+
+  const handleLogout = async () => {
+    let accessToken: string | null
+    try {
+      accessToken = getAccessToken()
+    } catch {
+      message.error('Không thể đọc phiên đăng nhập. Vui lòng tải lại trang.')
+      return
+    }
+
+    if (!accessToken) {
+      message.error('Không tìm thấy access token. Vui lòng đăng nhập lại.')
+      return
+    }
+
+    let response: Response
+    try {
+      response = await fetch('http://localhost:8080/api/auth/logout', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+    } catch {
+      message.error('Không thể kết nối máy chủ. Vui lòng thử lại.')
+      return
+    }
+
+    if (!response.ok) {
+      const responseBody = await response.text()
+      message.error(responseBody || `Đăng xuất thất bại (${response.status}).`)
+      return
+    }
+
+    try {
+      clearAccessToken()
+    } catch {
+      message.error('Đăng xuất thành công trên máy chủ nhưng không thể xóa token trên thiết bị.')
+      return
+    }
+
+    message.success('Đăng xuất thành công')
+    onLogout()
+  }
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -133,7 +182,14 @@ export function HeaderBar({
         />
 
         <Dropdown
-          menu={{ items: userMenuItems }}
+          menu={{
+            items: userMenuItems,
+            onClick: ({ key }) => {
+              if (key === 'logout') {
+                void handleLogout()
+              }
+            },
+          }}
           placement="bottomRight"
           trigger={['click']}
         >

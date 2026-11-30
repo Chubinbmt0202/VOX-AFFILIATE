@@ -18,9 +18,10 @@ const { useBreakpoint } = Grid
 
 export interface MainLayoutProps {
   children?: ReactNode
+  onLogout: () => void
 }
 
-export function MainLayout({ children }: MainLayoutProps) {
+export function MainLayout({ children, onLogout }: MainLayoutProps) {
   const screens = useBreakpoint()
   const isMobile = screens.lg === false
 
@@ -71,6 +72,7 @@ export function MainLayout({ children }: MainLayoutProps) {
           onSearchChange={setSearchValue}
           showMenuTrigger={isMobile || collapsed}
           onToggleSidebar={() => setCollapsed((prev) => !prev)}
+          onLogout={onLogout}
         />
 
         <Content
