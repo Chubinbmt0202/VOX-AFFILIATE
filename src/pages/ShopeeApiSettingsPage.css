@@ -16,8 +16,8 @@
 }
 
 .settings-page-header .eyebrow {
-  color: #3158e8;
-  font-size: var(--vox-font-size-base);
+  color: var(--vox-primary);
+  font-size: var(--vox-font-size-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -27,8 +27,8 @@
 }
 
 .settings-page-header h3.ant-typography {
-  color: #202633;
-  font-size: 23px;
+  color: var(--vox-text);
+  font-size: var(--vox-font-size-title);
   line-height: 1.3;
   font-weight: 700;
 }
@@ -49,8 +49,8 @@
 .account-group.ant-card,
 .preferences-card.ant-card,
 .activity-card.ant-card {
-  border: 1px solid #e1e6ee;
-  border-radius: 10px;
+  border: 1px solid var(--vox-border);
+  border-radius: var(--vox-radius-card);
   box-shadow: none;
 }
 
@@ -145,9 +145,9 @@
 }
 
 .add-account-button.ant-btn {
-  height: 30px;
-  padding-inline: 11px;
-  border-radius: 7px;
+  height: var(--vox-control-height);
+  padding-inline: 14px;
+  border-radius: var(--vox-radius-base);
   font-size: var(--vox-font-size-base);
 }
 
@@ -270,20 +270,20 @@
 }
 
 .social-account-actions .ant-btn {
-  height: 30px;
-  padding-inline: 11px;
-  border-radius: 7px;
-  font-size: var(--vox-font-size-base);
+  height: var(--vox-control-height-sm);
+  padding-inline: 10px;
+  border-radius: var(--vox-radius-sm);
+  font-size: var(--vox-font-size-sm);
 }
 
 .social-settings-page .ant-btn-primary {
-  border-color: #3158e8;
-  background: #3158e8;
+  border-color: var(--vox-primary);
+  background: var(--vox-primary);
 }
 
 .social-settings-page .ant-btn-primary:hover {
-  border-color: #2348d2 !important;
-  background: #2348d2 !important;
+  border-color: var(--vox-primary-hover) !important;
+  background: var(--vox-primary-hover) !important;
 }
 
 .preferences-card.ant-card .ant-card-body,
@@ -391,13 +391,13 @@
 }
 
 .account-details-modal .ant-btn-primary {
-  border-color: #3158e8;
-  background: #3158e8;
+  border-color: var(--vox-primary);
+  background: var(--vox-primary);
 }
 
 .account-details-modal .ant-btn-primary:hover {
-  border-color: #2348d2 !important;
-  background: #2348d2 !important;
+  border-color: var(--vox-primary-hover) !important;
+  background: var(--vox-primary-hover) !important;
 }
 
 .account-details-modal .ant-checkbox-checked .ant-checkbox-inner {

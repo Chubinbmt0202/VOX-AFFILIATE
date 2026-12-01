@@ -96,7 +96,10 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
             ) : selectedKey === 'ai-batch-render' ? (
               <RenderProductPage />
             ) : selectedKey === 'auto-schedule' ? (
-              <PublisherPage />
+              <PublisherPage
+                onLogout={onLogout}
+                onNavigateToSettings={() => handleSelect('shopee-api-settings')}
+              />
             ) : (
               children
             )}

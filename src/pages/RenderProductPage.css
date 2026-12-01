@@ -1,12 +1,12 @@
 .render-wizard {
-  --render-accent: #c93f08;
-  --render-border: #e1e4ec;
-  --render-muted: #6b7487;
+  --render-accent: var(--vox-primary);
+  --render-border: var(--vox-border);
+  --render-muted: var(--vox-text-muted);
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
-  color: #1f1e1d;
+  gap: 16px;
+  color: var(--vox-text);
 }
 
 .render-page-heading,
@@ -24,15 +24,17 @@
 
 .render-page-heading h3.ant-typography {
   margin-bottom: 4px;
-  color: #22242b;
-  font-size: 23px;
+  color: var(--vox-text);
+  font-size: var(--vox-font-size-title);
+  line-height: 1.3;
+  font-weight: 700;
 }
 
 .render-steps {
   padding: 14px 18px;
   border: 1px solid var(--render-border);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: var(--vox-radius-card);
+  background: var(--vox-surface);
 }
 
 .render-steps .ant-steps-item-title {
@@ -59,7 +61,7 @@
 .render-panel.ant-card,
 .render-summary .ant-card {
   border: 1px solid var(--render-border);
-  border-radius: 10px;
+  border-radius: var(--vox-radius-card);
   box-shadow: none;
 }
 
@@ -88,7 +90,7 @@
 
 .render-link-row .ant-input {
   min-width: 0;
-  height: 38px;
+  height: var(--vox-control-height);
 }
 
 .render-product-card {

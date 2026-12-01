@@ -1,7 +1,36 @@
 @import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap');
 
 :root {
+  --vox-primary: #ff5e1a;
+  --vox-primary-hover: #e84f0f;
+  --vox-primary-soft: #fff5f0;
+  --vox-primary-border: #ffd8c2;
+
+  --vox-text: #0f172a;
+  --vox-text-secondary: #475569;
+  --vox-text-muted: #64748b;
+  --vox-text-subtle: #94a3b8;
+
+  --vox-bg: #f5f7fa;
+  --vox-surface: #ffffff;
+  --vox-surface-subtle: #f8fafc;
+  --vox-border: #e2e8f0;
+  --vox-border-subtle: #eef2f6;
+
+  --vox-font-size-xs: 11px;
+  --vox-font-size-sm: 12px;
   --vox-font-size-base: 13px;
+  --vox-font-size-md: 15px;
+  --vox-font-size-lg: 18px;
+  --vox-font-size-title: 20px;
+
+  --vox-radius-sm: 5px;
+  --vox-radius-base: 6px;
+  --vox-radius-card: 8px;
+
+  --vox-control-height: 34px;
+  --vox-control-height-sm: 28px;
+  --vox-control-height-lg: 40px;
 }
 
 *,
@@ -51,10 +80,10 @@ body {
   margin: 2px 12px;
   width: calc(100% - 24px);
   padding-inline: 12px !important;
-  border-radius: 4px;
+  border-radius: var(--vox-radius-base);
   font-size: var(--vox-font-size-base);
   font-weight: 500;
-  color: #475569;
+  color: var(--vox-text-secondary);
   transition: all 0.2s ease;
 }
 
@@ -81,10 +110,10 @@ body {
 }
 
 .vox-header-search.ant-input-affix-wrapper {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
-  border-radius: 4px;
-  height: 36px;
+  background-color: var(--vox-surface-subtle);
+  border-color: var(--vox-border);
+  border-radius: var(--vox-radius-base);
+  height: var(--vox-control-height);
   padding-inline: 12px;
   box-shadow: none;
 }
@@ -127,6 +156,18 @@ body {
 
 .ant-btn {
   font-size: var(--vox-font-size-base);
+  border-radius: var(--vox-radius-base);
+  font-weight: 500;
+}
+
+.ant-btn-sm {
+  font-size: var(--vox-font-size-sm);
+  border-radius: var(--vox-radius-sm);
+}
+
+.ant-btn-lg {
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .ant-input,
@@ -138,13 +179,17 @@ body {
   font-size: var(--vox-font-size-base);
 }
 
+.ant-card {
+  border-radius: var(--vox-radius-card);
+}
+
 .ant-table-thead > tr > th {
-  background: #f8fafc !important;
-  color: #64748b !important;
-  font-size: var(--vox-font-size-base) !important;
-  font-weight: 800 !important;
-  height: 34px;
-  padding: 6px 8px !important;
-  border-bottom: 1px solid #edf0f3 !important;
+  background: var(--vox-surface-subtle) !important;
+  color: var(--vox-text-secondary) !important;
+  font-size: var(--vox-font-size-sm) !important;
+  font-weight: 700 !important;
+  height: 38px;
+  padding: 8px 10px !important;
+  border-bottom: 1px solid var(--vox-border-subtle) !important;
 }
 

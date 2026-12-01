@@ -16,8 +16,8 @@
 
 .link-subid-header h3.ant-typography {
   margin: 0;
-  color: #202633;
-  font-size: 19px;
+  color: var(--vox-text);
+  font-size: var(--vox-font-size-title);
   line-height: 1.3;
   font-weight: 700;
 }
@@ -34,8 +34,8 @@
 
 .link-summary-card.ant-card {
   min-width: 0;
-  border: 1px solid #e2e7ee;
-  border-radius: 8px;
+  border: 1px solid var(--vox-border);
+  border-radius: var(--vox-radius-card);
   box-shadow: none;
 }
 
@@ -113,9 +113,9 @@
 
 .link-summary-note.ant-typography {
   margin-top: auto;
-  color: #788396;
-  font-size: 10px;
-  line-height: 1.3;
+  color: var(--vox-text-muted);
+  font-size: var(--vox-font-size-xs);
+  line-height: 1.35;
 }
 
 .link-summary-note.link-positive {
@@ -129,40 +129,41 @@
 }
 
 .link-subid-page .ant-btn-primary {
-  border-color: #ef5b24;
-  background: #ef5b24;
+  border-color: var(--vox-primary);
+  background: var(--vox-primary);
 }
 
 .link-subid-page .ant-btn-primary:hover {
-  border-color: #d94b19 !important;
-  background: #d94b19 !important;
+  border-color: var(--vox-primary-hover) !important;
+  background: var(--vox-primary-hover) !important;
 }
 
 .link-main-actions .ant-btn {
-  height: 31px;
-  border-radius: 5px;
-  font-size: 13px;
+  height: var(--vox-control-height);
+  border-radius: var(--vox-radius-base);
+  font-size: var(--vox-font-size-base);
 }
 
 .link-list-panel {
   overflow: hidden;
-  border: 1px solid #e1e6ee;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--vox-border);
+  border-radius: var(--vox-radius-card);
+  background: var(--vox-surface);
 }
 
 .link-filter-toolbar {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px;
-  border-bottom: 1px solid #e8ebf0;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--vox-border-subtle);
 }
 
 .link-filter-toolbar > .ant-input-affix-wrapper {
   flex: 1 1 195px;
   min-width: 165px;
-  height: 32px;
+  height: var(--vox-control-height);
+  border-radius: var(--vox-radius-base);
 }
 
 .link-filter-toolbar > .ant-select {
@@ -171,9 +172,9 @@
 }
 
 .link-filter-toolbar .ant-select-selector {
-  min-height: 32px !important;
-  border-radius: 5px !important;
-  font-size: 13px !important;
+  min-height: var(--vox-control-height) !important;
+  border-radius: var(--vox-radius-base) !important;
+  font-size: var(--vox-font-size-base) !important;
 }
 
 .link-status-tabs {
@@ -200,7 +201,7 @@
 }
 
 .link-status-tabs button.active {
-  color: #e9531e;
+  color: var(--vox-primary);
   font-weight: 700;
 }
 
@@ -210,7 +211,7 @@
   bottom: -1px;
   left: 0;
   height: 2px;
-  background: #f15b24;
+  background: var(--vox-primary);
   content: '';
 }
 

@@ -65,9 +65,42 @@ function App() {
       theme={{
         token: {
           colorPrimary: '#ff5e1a',
-          borderRadius: 4,
+          colorInfo: '#ff5e1a',
+          colorText: '#0f172a',
+          colorTextSecondary: '#475569',
+          colorTextTertiary: '#64748b',
+          colorBorder: '#e2e8f0',
+          colorBorderSecondary: '#eef2f6',
+          borderRadius: 6,
+          borderRadiusSM: 5,
+          borderRadiusLG: 8,
+          controlHeight: 34,
+          controlHeightSM: 28,
+          controlHeightLG: 40,
+          fontSize: 13,
           fontFamily:
             "'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        },
+        components: {
+          Button: {
+            fontWeight: 500,
+            paddingInline: 14,
+            paddingInlineSM: 10,
+            primaryShadow: '0 2px 6px rgba(255, 94, 26, 0.2)',
+          },
+          Card: {
+            borderRadiusLG: 8,
+          },
+          Table: {
+            headerBg: '#f8fafc',
+            headerColor: '#475569',
+            borderColor: '#eef2f6',
+            cellFontSize: 13,
+          },
+          Segmented: {
+            borderRadius: 6,
+            borderRadiusSM: 5,
+          },
         },
       }}
     >

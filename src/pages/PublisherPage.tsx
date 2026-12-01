@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  Alert,
   App as AntdApp,
   Avatar,
   Button,
@@ -8,7 +9,6 @@ import {
   Input,
   Modal,
   Radio,
-  Space,
   Switch,
   Tabs,
   Tag,
@@ -28,7 +28,17 @@ import {
   SaveOutlined,
   SendOutlined,
   ThunderboltOutlined,
+  UploadOutlined,
 } from '@ant-design/icons'
+import {
+  THREADS_MAX_TEXT_LENGTH,
+  ThreadsApiError,
+  fetchThreadsConnections,
+  isPublicHttpsUrl,
+  publishThreadsPost,
+  uploadImage,
+  type ThreadsConnection,
+} from '../services/threadsApi'
 import './PublisherPage.css'
 
 const { Text, Title } = Typography
@@ -130,23 +140,92 @@ const channelIcon = (channel: Channel) => {
   return <span className="publisher-threads-mark">@</span>
 }
 
-export function PublisherPage() {
+export interface PublisherPageProps {
+  onLogout?: () => void
+  onNavigateToSettings?: () => void
+}
+
+interface PublishStatusNotice {
+  type: 'success' | 'error' | 'warning'
+  title: string
+  description: string
+  action?: 'relogin' | 'connect' | 'reconnect' | 'none'
+}
+
+export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageProps) {
   const { message } = AntdApp.useApp()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [selectedImages, setSelectedImages] = useState(initialImages)
+  const [customImages, setCustomImages] = useState<PublishImage[]>([])
   const [selectedAccounts, setSelectedAccounts] = useState(accounts.map((account) => account.id))
   const [captions, setCaptions] = useState(initialCaptions)
-  const [activeCaptionChannel, setActiveCaptionChannel] = useState<Channel>('Facebook')
-  const [previewChannel, setPreviewChannel] = useState<Channel>('Facebook')
+  const [activeCaptionChannel, setActiveCaptionChannel] = useState<Channel>('Threads')
+  const [previewChannel, setPreviewChannel] = useState<Channel>('Threads')
   const [customizeByChannel, setCustomizeByChannel] = useState(true)
-  const [publishMode, setPublishMode] = useState<PublishMode>('schedule')
+  const [publishMode, setPublishMode] = useState<PublishMode>('now')
   const [scheduleDate, setScheduleDate] = useState('2026-11-30')
   const [scheduleTime, setScheduleTime] = useState('20:30')
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false)
+  const [imageUrlInput, setImageUrlInput] = useState('')
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [isPublishing, setIsPublishing] = useState(false)
+  const [publishNotice, setPublishNotice] = useState<PublishStatusNotice | null>(null)
+  const [threadsConnections, setThreadsConnections] = useState<ThreadsConnection[]>([])
+  const [threadsConnectionLoaded, setThreadsConnectionLoaded] = useState(false)
 
-  const activeAccounts = accounts.filter((account) => selectedAccounts.includes(account.id))
+  useEffect(() => {
+    const controller = new AbortController()
+    const loadConnections = async () => {
+      try {
+        const connections = await fetchThreadsConnections(controller.signal)
+        setThreadsConnections(connections)
+      } catch {
+        // Giữ trạng thái mặc định nếu chưa tải được danh sách kết nối
+      } finally {
+        if (!controller.signal.aborted) {
+          setThreadsConnectionLoaded(true)
+        }
+      }
+    }
+    void loadConnections()
+    return () => controller.abort()
+  }, [])
+
+  const activeThreadsConnection = threadsConnections.find((conn) =>
+    ['ACTIVE', 'CONNECTED'].includes(conn.status.toUpperCase()),
+  )
+  const primaryThreadsAccount =
+    activeThreadsConnection?.accounts[0] ?? threadsConnections[0]?.accounts[0]
+
+  const resolvedAccounts: PublishAccount[] = accounts.map((account) => {
+    if (account.channel !== 'Threads' || !threadsConnectionLoaded) {
+      return account
+    }
+    if (!primaryThreadsAccount) {
+      return {
+        ...account,
+        name: 'Chưa kết nối tài khoản Threads',
+        token: 'Chưa kết nối · Cần liên kết trong Cài đặt API',
+      }
+    }
+    const statusLabel = activeThreadsConnection ? 'Đã kết nối' : 'Cần kết nối lại'
+    return {
+      ...account,
+      name: primaryThreadsAccount.externalAccountName.startsWith('@')
+        ? primaryThreadsAccount.externalAccountName
+        : `@${primaryThreadsAccount.externalAccountName}`,
+      token: `${statusLabel} · Threads API`,
+    }
+  })
+
+  const allLibraryImages = [...customImages, ...mediaLibrary]
+  const activeAccounts = resolvedAccounts.filter((account) => selectedAccounts.includes(account.id))
   const activeCaption = captions[previewChannel]
+  const activeMaxLength = activeCaptionChannel === 'Threads' ? THREADS_MAX_TEXT_LENGTH : 2200
   const characterCount = captions[activeCaptionChannel].length
   const selectedIds = selectedImages.map((image) => image.id)
+  const isThreadsSelected = selectedAccounts.includes('threads-account')
+  const previewImages = previewChannel === 'Threads' ? selectedImages.slice(0, 1) : selectedImages.slice(0, 4)
 
   const toggleAccount = (accountId: string, checked: boolean) => {
     setSelectedAccounts((current) =>
@@ -181,24 +260,128 @@ export function PublisherPage() {
     })
   }
 
-  const confirmPublish = () => {
-    if (!selectedImages.length) {
-      message.warning('Hãy chọn ít nhất một hình ảnh')
+  const handleLocalImageUpload = async (file: File) => {
+    setIsUploadingImage(true)
+    try {
+      const publicHttpsUrl = await uploadImage(file)
+      const uploadedImage: PublishImage = {
+        id: `upload-${Date.now()}`,
+        image: publicHttpsUrl,
+        title: file.name,
+      }
+      setCustomImages((current) => [uploadedImage, ...current])
+      setSelectedImages((current) =>
+        current.length >= 10 ? current : [uploadedImage, ...current],
+      )
+      message.success('Đã tải ảnh lên CDN và thêm vào bài đăng')
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : 'Không thể tải ảnh lên dịch vụ lưu trữ.',
+      )
+    } finally {
+      setIsUploadingImage(false)
+    }
+  }
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim()
+    if (!isPublicHttpsUrl(trimmed)) {
+      message.warning('Vui lòng nhập URL ảnh HTTPS công khai hợp lệ (https://...)')
       return
     }
+    const newImage: PublishImage = {
+      id: `url-${Date.now()}`,
+      image: trimmed,
+      title: 'Ảnh HTTPS từ URL',
+    }
+    setCustomImages((current) => [newImage, ...current])
+    addImage(newImage)
+    setImageUrlInput('')
+  }
+
+  const confirmPublish = async () => {
+    if (isPublishing) {
+      return
+    }
+
+    setPublishNotice(null)
+
     if (!activeAccounts.length) {
       message.warning('Chọn ít nhất một kênh hoặc tài khoản đăng bài')
       return
     }
-    if (publishMode === 'schedule' && (!scheduleDate || !scheduleTime)) {
-      message.warning('Chọn ngày và giờ đăng bài')
+
+    const nonThreadsSelected = activeAccounts.some((account) => account.channel !== 'Threads')
+    if (nonThreadsSelected && !selectedImages.length) {
+      message.warning('Facebook và Instagram cần ít nhất một hình ảnh (hoặc chỉ chọn Threads để đăng bài chỉ có chữ)')
       return
     }
-    message.success(
-      publishMode === 'schedule'
-        ? `Đã lên lịch đăng trên ${activeAccounts.length} kênh`
-        : `Đã gửi bài đăng đến ${activeAccounts.length} kênh`,
-    )
+
+    if (publishMode === 'schedule') {
+      if (!scheduleDate || !scheduleTime) {
+        message.warning('Chọn ngày và giờ đăng bài')
+        return
+      }
+      message.success(`Đã lên lịch đăng trên ${activeAccounts.length} kênh`)
+      return
+    }
+
+    if (!isThreadsSelected) {
+      message.success(`Đã gửi bài đăng đến ${activeAccounts.length} kênh`)
+      return
+    }
+
+    const threadsText = (customizeByChannel ? captions.Threads : captions.Facebook).trim()
+    const primaryImageUrl = selectedImages[0]?.image
+
+    if (!threadsText && !primaryImageUrl) {
+      message.warning('Bài đăng Threads cần có nội dung chữ hoặc ít nhất 1 ảnh HTTPS công khai')
+      return
+    }
+
+    if (threadsText.length > THREADS_MAX_TEXT_LENGTH) {
+      message.warning(`Nội dung Threads tối đa ${THREADS_MAX_TEXT_LENGTH} ký tự`)
+      return
+    }
+
+    setIsPublishing(true)
+    try {
+      const result = await publishThreadsPost({
+        text: threadsText || undefined,
+        imageUrl: primaryImageUrl,
+      })
+
+      setPublishNotice({
+        type: 'success',
+        title: 'Đã đăng bài lên Threads thành công',
+        description: `ID bài viết Threads: ${result.post.id}`,
+      })
+      message.success(`Đã đăng bài lên Threads (ID: ${result.post.id})`)
+    } catch (error) {
+      if (error instanceof ThreadsApiError) {
+        setPublishNotice({
+          type: 'error',
+          title:
+            error.status === 502
+              ? 'Lỗi từ máy chủ Threads (502) — Không tự động gửi lại'
+              : `Không thể đăng bài lên Threads (${error.status})`,
+          description: error.message,
+          action: error.action,
+        })
+        message.error(error.message)
+      } else {
+        const fallback =
+          error instanceof Error ? error.message : 'Không đăng được bài lên Threads'
+        setPublishNotice({
+          type: 'error',
+          title: 'Không đăng được bài lên Threads',
+          description: fallback,
+        })
+        message.error(fallback)
+      }
+    } finally {
+      setIsPublishing(false)
+    }
   }
 
   const suggestCaptions = () => {
@@ -234,6 +417,29 @@ export function PublisherPage() {
           </Button>
         </div>
       </header>
+
+      {publishNotice && (
+        <Alert
+          showIcon
+          closable
+          type={publishNotice.type}
+          message={publishNotice.title}
+          description={publishNotice.description}
+          onClose={() => setPublishNotice(null)}
+          action={
+            publishNotice.action === 'relogin' && onLogout ? (
+              <Button size="small" danger onClick={onLogout}>
+                Đăng nhập lại
+              </Button>
+            ) : (publishNotice.action === 'connect' || publishNotice.action === 'reconnect') &&
+              onNavigateToSettings ? (
+              <Button size="small" type="primary" onClick={onNavigateToSettings}>
+                {publishNotice.action === 'connect' ? 'Kết nối Threads' : 'Kết nối lại Threads'}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
 
       <div className="publisher-columns">
         <section className="publisher-editor">
@@ -292,7 +498,7 @@ export function PublisherPage() {
               <Tag color="blue">Chọn nhanh: Tất cả ({selectedAccounts.length})</Tag>
             </div>
             <div className="publisher-account-list">
-              {accounts.map((account) => {
+              {resolvedAccounts.map((account) => {
                 const checked = selectedAccounts.includes(account.id)
                 return (
                   <label className={`publisher-account ${checked ? 'is-selected' : ''}`} key={account.id}>
@@ -335,14 +541,16 @@ export function PublisherPage() {
                 # Thêm hashtag
               </Button>
               <Tag color="blue">⊕ Chèn Sub-ID tự động</Tag>
-              <Text type="secondary">{characterCount.toLocaleString('vi-VN')} / 2.200 ký tự</Text>
+              <Text type="secondary">
+                {characterCount.toLocaleString('vi-VN')} / {activeMaxLength.toLocaleString('vi-VN')} ký tự
+              </Text>
             </div>
             <TextArea
               className="publisher-caption-input"
               value={captions[activeCaptionChannel]}
               onChange={(event) => updateCaption(activeCaptionChannel, event.target.value)}
               autoSize={{ minRows: 7, maxRows: 12 }}
-              maxLength={activeCaptionChannel === 'Threads' ? 500 : 2200}
+              maxLength={activeMaxLength}
               showCount={false}
             />
             <div className="publisher-ai-tip">
@@ -430,14 +638,18 @@ export function PublisherPage() {
                 {customizeByChannel ? activeCaption : captions.Facebook}
                 {previewChannel === 'Instagram' && <div className="publisher-bio-note">🔗 Link mua hàng đã được thêm vào bio</div>}
               </div>
-              <div className={`publisher-post-images count-${Math.min(selectedImages.length, 4)}`}>
-                {selectedImages.slice(0, 4).map((image, index) => (
-                  <div className={`publisher-post-image image-${index + 1}`} key={image.id}>
-                    <img src={image.image} alt={image.title} />
-                    {index === 3 && selectedImages.length > 4 && <span>+{selectedImages.length - 4}</span>}
-                  </div>
-                ))}
-              </div>
+              {previewImages.length > 0 && (
+                <div className={`publisher-post-images count-${previewImages.length}`}>
+                  {previewImages.map((image, index) => (
+                    <div className={`publisher-post-image image-${index + 1}`} key={image.id}>
+                      <img src={image.image} alt={image.title} />
+                      {previewChannel !== 'Threads' && index === 3 && selectedImages.length > 4 && (
+                        <span>+{selectedImages.length - 4}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="publisher-product-attachment">
                 <div className="publisher-product-mini">
                   <img src={initialImages[0].image} alt="Tai nghe không dây ANC" />
@@ -466,7 +678,7 @@ export function PublisherPage() {
             <div className="publisher-channel-settings">
               <div><FacebookFilled /><strong>Facebook Post</strong><span>Giữ tối đa 100% · Link trực tiếp</span></div>
               <div><InstagramFilled /><strong>Instagram Feed</strong><span>Tự tạo Bio Link + Story</span></div>
-              <div><span className="publisher-threads-mark">@</span><strong>Threads Feed</strong><span>Rút gọn 280 ký tự</span></div>
+              <div><span className="publisher-threads-mark">@</span><strong>Threads Feed</strong><span>Tối đa 500 ký tự · Chữ hoặc 1 ảnh HTTPS</span></div>
             </div>
           </Card>
         </section>
@@ -474,19 +686,59 @@ export function PublisherPage() {
 
       <footer className="publisher-footer">
         <Button icon={<SaveOutlined />} onClick={() => message.success('Đã lưu bản nháp')}>Lưu bản nháp</Button>
-        <Button type="primary" icon={<SendOutlined />} onClick={confirmPublish}>
+        <Button
+          type="primary"
+          icon={<SendOutlined />}
+          loading={isPublishing}
+          disabled={isPublishing}
+          onClick={() => void confirmPublish()}
+        >
           {publishMode === 'schedule' ? `Xác nhận Lên lịch đăng (${activeAccounts.length} Kênh) →` : `Xác nhận Đăng ngay (${activeAccounts.length} Kênh) →`}
         </Button>
       </footer>
 
       <Modal
-        title="Chọn Media từ thư viện"
+        title="Chọn hoặc tải ảnh lên CDN"
         open={mediaPickerOpen}
         onCancel={() => setMediaPickerOpen(false)}
         footer={<Button onClick={() => setMediaPickerOpen(false)}>Hoàn tất</Button>}
       >
+        <div className="publisher-upload-controls">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) {
+                void handleLocalImageUpload(file)
+              }
+            }}
+          />
+          <Button
+            icon={<UploadOutlined />}
+            loading={isUploadingImage}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Tải ảnh từ thiết bị lên CDN
+          </Button>
+          <div className="publisher-url-input-row">
+            <Input
+              placeholder="Hoặc dán URL ảnh HTTPS công khai (https://cdn...)"
+              value={imageUrlInput}
+              onChange={(event) => setImageUrlInput(event.target.value)}
+              onPressEnter={handleAddImageUrl}
+            />
+            <Button onClick={handleAddImageUrl}>Thêm URL</Button>
+          </div>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            Threads API nhận JSON với URL HTTPS công khai (không gửi trực tiếp File/Blob). Nếu bài có ảnh, ảnh đầu tiên (CHÍNH) sẽ được gửi lên Threads.
+          </Text>
+        </div>
         <div className="publisher-media-picker">
-          {mediaLibrary.map((image) => {
+          {allLibraryImages.map((image) => {
             const isSelected = selectedIds.includes(image.id)
             return (
               <button
