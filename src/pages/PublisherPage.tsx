@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Empty,
   Input,
   Modal,
   Radio,
@@ -17,16 +18,21 @@ import {
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
+  BookOutlined,
   CheckCircleFilled,
   ClockCircleOutlined,
   CloseCircleFilled,
+  CommentOutlined,
   FacebookFilled,
+  GlobalOutlined,
+  HeartOutlined,
   InstagramFilled,
-  LinkOutlined,
+  LikeOutlined,
   PlusOutlined,
-  RobotOutlined,
+  RetweetOutlined,
   SaveOutlined,
   SendOutlined,
+  ShareAltOutlined,
   ThunderboltOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
@@ -59,79 +65,14 @@ interface PublishAccount {
   name: string
   handle: string
   avatar: string
-  followers: string
   token: string
+  isConnected: boolean
 }
 
-const initialImages: PublishImage[] = [
-  {
-    id: 'headphone-main',
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=85',
-    title: 'Ảnh bìa sản phẩm',
-  },
-  {
-    id: 'headphone-life',
-    image: 'https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=600&q=85',
-    title: 'Ảnh lifestyle',
-  },
-  {
-    id: 'headphone-detail',
-    image: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=600&q=85',
-    title: 'Ảnh chi tiết',
-  },
-]
-
-const mediaLibrary: PublishImage[] = [
-  ...initialImages,
-  {
-    id: 'desk-setup',
-    image: 'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=600&q=85',
-    title: 'Góc làm việc',
-  },
-  {
-    id: 'wireless-earbuds',
-    image: 'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=600&q=85',
-    title: 'Tai nghe không dây',
-  },
-]
-
-const accounts: PublishAccount[] = [
-  {
-    id: 'facebook-page',
-    channel: 'Facebook',
-    name: 'Page Săn Deal Thời Trang & Tech',
-    handle: 'Facebook Page',
-    avatar: 'ST',
-    followers: '48,2K người theo dõi',
-    token: 'Token live · 48,2K người theo dõi',
-  },
-  {
-    id: 'instagram-account',
-    channel: 'Instagram',
-    name: '@affiliate.trend',
-    handle: 'Instagram',
-    avatar: 'IG',
-    followers: '24,5K người theo dõi',
-    token: 'Token live · 24,5K người theo dõi',
-  },
-  {
-    id: 'threads-account',
-    channel: 'Threads',
-    name: '@affiliate.trend',
-    handle: 'Threads',
-    avatar: 'TH',
-    followers: '12,8K người theo dõi',
-    token: 'Token live · 12,8K người theo dõi',
-  },
-]
-
-const initialCaptions: Record<Channel, string> = {
-  Facebook:
-    '🔥 SĂN SALE ĐÊM NAY: Tai nghe không dây chống ồn chủ động ANC siêu phẩm 2025 vừa cập bến Shopee Mall!\n\n🎧 Pin trâu 40h liên tục, bass sâu uy lực, chống ồn 98% để cafe chill nhạc không sợ ồn ào. Giá gốc 950k nay áp voucher chỉ còn 489.000đ.\n\n👉 Chốt đơn ngay kẻo hết mã giảm: https://s.shopee.vn/aff_p7x9LkQ2\n\n#SănSale #TaiNgheANC #Trending2025',
-  Instagram:
-    'Săn sale đêm nay 🔥 Tai nghe ANC pin 40h, bass sâu và chống ồn cực đỉnh.\n\nGiá đang tốt trên Shopee Mall — link mua ở bio ✨\n\n#SănSale #TaiNghe #TechFinds #ShopeeMall #DealHômNay',
-  Threads:
-    'Tai nghe ANC pin 40h mà đang còn 489k, deal này thật sự đáng lưu lại 👀 Link mình để đây nhé: https://s.shopee.vn/aff_p7x9LkQ2',
+const emptyCaptions: Record<Channel, string> = {
+  Facebook: '',
+  Instagram: '',
+  Threads: '',
 }
 
 const channelIcon = (channel: Channel) => {
@@ -155,16 +96,16 @@ interface PublishStatusNotice {
 export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageProps) {
   const { message } = AntdApp.useApp()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [selectedImages, setSelectedImages] = useState(initialImages)
+  const [selectedImages, setSelectedImages] = useState<PublishImage[]>([])
   const [customImages, setCustomImages] = useState<PublishImage[]>([])
-  const [selectedAccounts, setSelectedAccounts] = useState(accounts.map((account) => account.id))
-  const [captions, setCaptions] = useState(initialCaptions)
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>([])
+  const [captions, setCaptions] = useState<Record<Channel, string>>(emptyCaptions)
   const [activeCaptionChannel, setActiveCaptionChannel] = useState<Channel>('Threads')
   const [previewChannel, setPreviewChannel] = useState<Channel>('Threads')
   const [customizeByChannel, setCustomizeByChannel] = useState(true)
   const [publishMode, setPublishMode] = useState<PublishMode>('now')
-  const [scheduleDate, setScheduleDate] = useState('2026-11-30')
-  const [scheduleTime, setScheduleTime] = useState('20:30')
+  const [scheduleDate, setScheduleDate] = useState('')
+  const [scheduleTime, setScheduleTime] = useState('')
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false)
   const [imageUrlInput, setImageUrlInput] = useState('')
   const [isUploadingImage, setIsUploadingImage] = useState(false)
@@ -179,8 +120,12 @@ export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageP
       try {
         const connections = await fetchThreadsConnections(controller.signal)
         setThreadsConnections(connections)
+        const hasThreadsAccount = connections.some((conn) => conn.accounts.length > 0)
+        if (hasThreadsAccount) {
+          setSelectedAccounts(['threads-account'])
+        }
       } catch {
-        // Giữ trạng thái mặc định nếu chưa tải được danh sách kết nối
+        // Chưa tải được danh sách kết nối
       } finally {
         if (!controller.signal.aborted) {
           setThreadsConnectionLoaded(true)
@@ -197,35 +142,30 @@ export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageP
   const primaryThreadsAccount =
     activeThreadsConnection?.accounts[0] ?? threadsConnections[0]?.accounts[0]
 
-  const resolvedAccounts: PublishAccount[] = accounts.map((account) => {
-    if (account.channel !== 'Threads' || !threadsConnectionLoaded) {
-      return account
-    }
-    if (!primaryThreadsAccount) {
-      return {
-        ...account,
-        name: 'Chưa kết nối tài khoản Threads',
-        token: 'Chưa kết nối · Cần liên kết trong Cài đặt API',
-      }
-    }
-    const statusLabel = activeThreadsConnection ? 'Đã kết nối' : 'Cần kết nối lại'
-    return {
-      ...account,
-      name: primaryThreadsAccount.externalAccountName.startsWith('@')
-        ? primaryThreadsAccount.externalAccountName
-        : `@${primaryThreadsAccount.externalAccountName}`,
-      token: `${statusLabel} · Threads API`,
-    }
-  })
+  const resolvedAccounts: PublishAccount[] = primaryThreadsAccount
+    ? [
+        {
+          id: 'threads-account',
+          channel: 'Threads',
+          name: primaryThreadsAccount.externalAccountName.startsWith('@')
+            ? primaryThreadsAccount.externalAccountName
+            : `@${primaryThreadsAccount.externalAccountName}`,
+          handle: 'Threads',
+          avatar: 'TH',
+          token: activeThreadsConnection ? 'Đã kết nối · Threads API' : 'Cần kết nối lại · Threads API',
+          isConnected: Boolean(activeThreadsConnection),
+        },
+      ]
+    : []
 
-  const allLibraryImages = [...customImages, ...mediaLibrary]
+  const allLibraryImages = customImages
   const activeAccounts = resolvedAccounts.filter((account) => selectedAccounts.includes(account.id))
   const activeCaption = captions[previewChannel]
   const activeMaxLength = activeCaptionChannel === 'Threads' ? THREADS_MAX_TEXT_LENGTH : 2200
   const characterCount = captions[activeCaptionChannel].length
   const selectedIds = selectedImages.map((image) => image.id)
   const isThreadsSelected = selectedAccounts.includes('threads-account')
-  const previewImages = previewChannel === 'Threads' ? selectedImages.slice(0, 1) : selectedImages.slice(0, 4)
+  const previewImages = previewChannel === 'Threads' ? selectedImages : selectedImages.slice(0, 4)
 
   const toggleAccount = (accountId: string, checked: boolean) => {
     setSelectedAccounts((current) =>
@@ -384,11 +324,6 @@ export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageP
     }
   }
 
-  const suggestCaptions = () => {
-    setCaptions(initialCaptions)
-    message.success('Đã tạo nội dung gợi ý cho Facebook, Instagram và Threads')
-  }
-
   const previewTabs = (placement: 'preview' | 'caption') =>
     (['Facebook', 'Instagram', 'Threads'] as Channel[]).map((channel) => ({
       key: channel,
@@ -411,7 +346,9 @@ export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageP
           </Text>
         </div>
         <div className="publisher-header-status">
-          <Tag color="green"><CheckCircleFilled /> {activeAccounts.length}/3 Kênh sẵn sàng</Tag>
+          <Tag color={activeAccounts.length > 0 ? 'green' : 'default'}>
+            <CheckCircleFilled /> {activeAccounts.length} Kênh sẵn sàng
+          </Tag>
           <Button icon={<ClockCircleOutlined />} onClick={() => message.info('Lịch đăng của bạn đang được cập nhật')}>
             Nhật ký đăng
           </Button>
@@ -498,68 +435,81 @@ export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageP
               <Tag color="blue">Chọn nhanh: Tất cả ({selectedAccounts.length})</Tag>
             </div>
             <div className="publisher-account-list">
-              {resolvedAccounts.map((account) => {
-                const checked = selectedAccounts.includes(account.id)
-                return (
-                  <label className={`publisher-account ${checked ? 'is-selected' : ''}`} key={account.id}>
-                    <Checkbox checked={checked} onChange={(event) => toggleAccount(account.id, event.target.checked)} />
-                    <Avatar className={`publisher-avatar publisher-avatar-${account.channel.toLowerCase()}`}>
-                      {account.avatar}
-                    </Avatar>
-                    <div className="publisher-account-info">
-                      <div className="publisher-account-title">
-                        <Text strong>{account.name}</Text>
-                        <Tag>{account.handle}</Tag>
+              {!threadsConnectionLoaded ? (
+                <Text type="secondary">Đang tải danh sách tài khoản đã kết nối...</Text>
+              ) : resolvedAccounts.length === 0 ? (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="Chưa có tài khoản mạng xã hội nào được kết nối"
+                >
+                  {onNavigateToSettings && (
+                    <Button type="primary" size="small" onClick={onNavigateToSettings}>
+                      Kết nối tài khoản
+                    </Button>
+                  )}
+                </Empty>
+              ) : (
+                resolvedAccounts.map((account) => {
+                  const checked = selectedAccounts.includes(account.id)
+                  return (
+                    <label className={`publisher-account ${checked ? 'is-selected' : ''}`} key={account.id}>
+                      <Checkbox checked={checked} onChange={(event) => toggleAccount(account.id, event.target.checked)} />
+                      <Avatar className={`publisher-avatar publisher-avatar-${account.channel.toLowerCase()}`}>
+                        {account.avatar}
+                      </Avatar>
+                      <div className="publisher-account-info">
+                        <div className="publisher-account-title">
+                          <Text strong>{account.name}</Text>
+                          <Tag>{account.handle}</Tag>
+                        </div>
+                        <Text type="secondary"><CheckCircleFilled className="publisher-token-ok" /> {account.token}</Text>
                       </div>
-                      <Text type="secondary"><CheckCircleFilled className="publisher-token-ok" /> {account.token}</Text>
-                    </div>
-                    <CheckCircleFilled className={checked ? 'publisher-account-ready' : 'publisher-account-disabled'} />
-                  </label>
-                )
-              })}
+                      <CheckCircleFilled className={checked ? 'publisher-account-ready' : 'publisher-account-disabled'} />
+                    </label>
+                  )
+                })
+              )}
             </div>
           </Card>
 
           <Card className="publisher-panel" bordered={false}>
             <div className="publisher-section-heading">
               <Text strong><span className="publisher-blue">☷</span> Soạn nội dung theo kênh</Text>
-              <Button type="link" icon={<RobotOutlined />} onClick={suggestCaptions}>AI viết lại Headline</Button>
             </div>
             <div className="publisher-caption-options">
               <Checkbox checked={customizeByChannel} onChange={(event) => setCustomizeByChannel(event.target.checked)}>
                 Tùy chỉnh nội dung theo kênh
               </Checkbox>
-              <Text type="secondary">Tự động thêm link affiliate &amp; Sub-ID</Text>
+              <Text type="secondary">Tối đa {activeMaxLength.toLocaleString('vi-VN')} ký tự</Text>
             </div>
             <Tabs
               activeKey={activeCaptionChannel}
-              onChange={(key) => setActiveCaptionChannel(key as Channel)}
+              onChange={(key) => {
+                const nextChannel = key as Channel
+                setActiveCaptionChannel(nextChannel)
+                setPreviewChannel(nextChannel)
+              }}
               items={previewTabs('caption')}
             />
             <div className="publisher-caption-tools">
-              <Button size="small" type="text" onClick={() => updateCaption(activeCaptionChannel, `${captions[activeCaptionChannel]}\n#ShopeeAffiliate #DealCongNghe`)}>
-                # Thêm hashtag
-              </Button>
-              <Tag color="blue">⊕ Chèn Sub-ID tự động</Tag>
+              <Tag color="blue">⊕ Hỗ trợ chữ &amp; ảnh HTTPS</Tag>
               <Text type="secondary">
                 {characterCount.toLocaleString('vi-VN')} / {activeMaxLength.toLocaleString('vi-VN')} ký tự
               </Text>
             </div>
             <TextArea
               className="publisher-caption-input"
+              placeholder={
+                activeCaptionChannel === 'Threads'
+                  ? 'Nhập nội dung bài đăng Threads (tối đa 500 ký tự, có thể bỏ trống nếu đã chọn ảnh)...'
+                  : 'Nhập nội dung bài đăng...'
+              }
               value={captions[activeCaptionChannel]}
               onChange={(event) => updateCaption(activeCaptionChannel, event.target.value)}
               autoSize={{ minRows: 7, maxRows: 12 }}
               maxLength={activeMaxLength}
               showCount={false}
             />
-            <div className="publisher-ai-tip">
-              <RobotOutlined />
-              <span>
-                <strong>Hỗ trợ thuật toán đa kênh thông minh</strong>
-                Instagram không cho click link trong caption. Hệ thống sẽ tự động gắn link vào Bio &amp; tạo sticker link cho Story trong phiên đăng này.
-              </span>
-            </div>
           </Card>
 
           <Card className="publisher-panel" bordered={false}>
@@ -620,55 +570,148 @@ export function PublisherPage({ onLogout, onNavigateToSettings }: PublisherPageP
               onChange={(key) => setPreviewChannel(key as Channel)}
               items={previewTabs('preview')}
             />
-            <article className={`publisher-post-card publisher-post-${previewChannel.toLowerCase()}`}>
-              <header className="publisher-post-author">
-                <Avatar className={`publisher-avatar publisher-avatar-${previewChannel.toLowerCase()}`}>
-                  {previewChannel === 'Facebook' ? 'ST' : previewChannel === 'Instagram' ? 'IG' : 'TH'}
-                </Avatar>
-                <div>
-                  <Text strong>{previewChannel === 'Facebook' ? 'Săn Deal Thời Trang & Tech' : previewChannel === 'Instagram' ? '@affiliate.trend' : '@affiliate.trend'}</Text>
-                  <div className="publisher-post-subtitle">
-                    Dự kiến: {publishMode === 'schedule' ? `${scheduleDate.split('-').reverse().join('/')} · ${scheduleTime}` : 'Đăng ngay'}
-                    {previewChannel === 'Facebook' && <CheckCircleFilled />}
+            {previewChannel === 'Threads' ? (
+              <article className="publisher-post-card publisher-post-threads">
+                <div className="threads-preview-row">
+                  <div className="threads-preview-rail">
+                    <Avatar className="publisher-avatar publisher-avatar-threads" size={36}>
+                      {(resolvedAccounts[0]?.name ?? 'TH').replace(/^@/, '').slice(0, 2).toUpperCase()}
+                    </Avatar>
+                    <div className="threads-preview-line" />
                   </div>
-                </div>
-                <Text type="secondary">•••</Text>
-              </header>
-              <div className="publisher-post-copy">
-                {customizeByChannel ? activeCaption : captions.Facebook}
-                {previewChannel === 'Instagram' && <div className="publisher-bio-note">🔗 Link mua hàng đã được thêm vào bio</div>}
-              </div>
-              {previewImages.length > 0 && (
-                <div className={`publisher-post-images count-${previewImages.length}`}>
-                  {previewImages.map((image, index) => (
-                    <div className={`publisher-post-image image-${index + 1}`} key={image.id}>
-                      <img src={image.image} alt={image.title} />
-                      {previewChannel !== 'Threads' && index === 3 && selectedImages.length > 4 && (
-                        <span>+{selectedImages.length - 4}</span>
+                  <div className="threads-preview-main">
+                    <header className="threads-preview-header">
+                      <Text strong className="threads-preview-handle">
+                        {(resolvedAccounts[0]?.name ?? 'tai_khoan_threads').replace(/^@/, '')}
+                      </Text>
+                      <div className="threads-preview-meta">
+                        <span>
+                          {publishMode === 'schedule' && scheduleDate && scheduleTime
+                            ? `${scheduleDate.split('-').reverse().join('/')} ${scheduleTime}`
+                            : 'Vừa xong'}
+                        </span>
+                        <span className="threads-preview-more">•••</span>
+                      </div>
+                    </header>
+                    <div className="threads-preview-body">
+                      {(customizeByChannel ? activeCaption : captions.Facebook) || (
+                        <Text type="secondary">Chưa có nội dung bài viết...</Text>
                       )}
                     </div>
-                  ))}
-                </div>
-              )}
-              <div className="publisher-product-attachment">
-                <div className="publisher-product-mini">
-                  <img src={initialImages[0].image} alt="Tai nghe không dây ANC" />
-                  <div>
-                    <Tag color="red">SHOPEE MALL · FLASH DEAL</Tag>
-                    <Text strong>Tai nghe không dây ANC 40H High Sound</Text>
-                    <div><strong>489.000đ</strong><del>950.000đ</del></div>
+                    {previewImages.length === 1 && (
+                      <div className="threads-preview-media">
+                        <img src={previewImages[0].image} alt={previewImages[0].title} />
+                      </div>
+                    )}
+                    {previewImages.length > 1 && (
+                      <>
+                        <div
+                          className={`threads-preview-carousel ${previewImages.length === 2 ? 'is-two' : 'is-multi'}`}
+                        >
+                          {previewImages.map((image) => (
+                            <div className="threads-preview-carousel-item" key={image.id}>
+                              <img src={image.image} alt={image.title} />
+                            </div>
+                          ))}
+                        </div>
+                        <Text type="secondary" className="threads-preview-media-note">
+                          API Threads hiện chỉ gửi 1 ảnh đầu tiên (CHÍNH).
+                        </Text>
+                      </>
+                    )}
+                    <div className="threads-preview-actions">
+                      <span><HeartOutlined /></span>
+                      <span><CommentOutlined /></span>
+                      <span><RetweetOutlined /></span>
+                      <span><SendOutlined /></span>
+                    </div>
                   </div>
                 </div>
-                <Button type="primary" size="small" icon={<LinkOutlined />}>Mua ngay</Button>
-              </div>
-              <div className="publisher-post-reactions">
-                <span>🔵 ❤️ 1,2K thích</span>
-                <span>84 bình luận · 102 chia sẻ</span>
-              </div>
-              <div className="publisher-post-actions">
-                <span>♡ Thích</span><span>▢ Bình luận</span><span>♧ Chia sẻ</span>
-              </div>
-            </article>
+              </article>
+            ) : previewChannel === 'Instagram' ? (
+              <article className="publisher-post-card publisher-post-instagram">
+                <header className="publisher-post-author">
+                  <Avatar className="publisher-avatar publisher-avatar-instagram" size={32}>IG</Avatar>
+                  <div>
+                    <Text strong>Tài khoản Instagram</Text>
+                    <div className="publisher-post-subtitle">
+                      {publishMode === 'schedule' && scheduleDate && scheduleTime
+                        ? `Dự kiến ${scheduleDate.split('-').reverse().join('/')} · ${scheduleTime}`
+                        : 'Bài viết mới'}
+                    </div>
+                  </div>
+                  <Text type="secondary">•••</Text>
+                </header>
+                {previewImages.length > 0 ? (
+                  <div className={`publisher-post-images count-${previewImages.length}`}>
+                    {previewImages.map((image, index) => (
+                      <div className={`publisher-post-image image-${index + 1}`} key={image.id}>
+                        <img src={image.image} alt={image.title} />
+                        {index === 3 && selectedImages.length > 4 && (
+                          <span>+{selectedImages.length - 4}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="instagram-preview-empty">
+                    <Text type="secondary">Chọn ít nhất 1 ảnh để xem trước bài Instagram</Text>
+                  </div>
+                )}
+                <div className="instagram-preview-actions">
+                  <div className="instagram-preview-actions-left">
+                    <HeartOutlined />
+                    <CommentOutlined />
+                    <SendOutlined />
+                  </div>
+                  <BookOutlined />
+                </div>
+                <div className="publisher-post-copy">
+                  <Text strong>instagram </Text>
+                  {(customizeByChannel ? activeCaption : captions.Facebook) || (
+                    <Text type="secondary">Chưa có nội dung bài viết...</Text>
+                  )}
+                </div>
+              </article>
+            ) : (
+              <article className="publisher-post-card publisher-post-facebook">
+                <header className="publisher-post-author">
+                  <Avatar className="publisher-avatar publisher-avatar-facebook" size={36}>FB</Avatar>
+                  <div>
+                    <Text strong>Trang Facebook</Text>
+                    <div className="publisher-post-subtitle">
+                      {publishMode === 'schedule' && scheduleDate && scheduleTime
+                        ? `${scheduleDate.split('-').reverse().join('/')} · ${scheduleTime}`
+                        : 'Vừa xong'}{' '}
+                      · <GlobalOutlined />
+                    </div>
+                  </div>
+                  <Text type="secondary">•••</Text>
+                </header>
+                <div className="publisher-post-copy">
+                  {(customizeByChannel ? activeCaption : captions.Facebook) || (
+                    <Text type="secondary">Chưa có nội dung bài viết...</Text>
+                  )}
+                </div>
+                {previewImages.length > 0 && (
+                  <div className={`publisher-post-images count-${previewImages.length}`}>
+                    {previewImages.map((image, index) => (
+                      <div className={`publisher-post-image image-${index + 1}`} key={image.id}>
+                        <img src={image.image} alt={image.title} />
+                        {index === 3 && selectedImages.length > 4 && (
+                          <span>+{selectedImages.length - 4}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="publisher-post-actions facebook-preview-actions">
+                  <span><LikeOutlined /> Thích</span>
+                  <span><CommentOutlined /> Bình luận</span>
+                  <span><ShareAltOutlined /> Chia sẻ</span>
+                </div>
+              </article>
+            )}
           </Card>
 
           <Card className="publisher-panel publisher-auto-settings" bordered={false}>

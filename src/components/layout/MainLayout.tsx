@@ -8,6 +8,7 @@ import { LinkSubIdPage } from '../../pages/LinkSubIdPage'
 import { MediaLibraryPage } from '../../pages/MediaLibraryPage'
 import { RenderProductPage } from '../../pages/RenderProductPage'
 import { PublisherPage } from '../../pages/PublisherPage'
+import { PostAnalystPage } from '../../pages/PostAnalystPage'
 import { DashboardPage } from '../../pages/DashboardPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
@@ -100,6 +101,8 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
                 onLogout={onLogout}
                 onNavigateToSettings={() => handleSelect('shopee-api-settings')}
               />
+            ) : selectedKey === 'post-analyst' ? (
+              <PostAnalystPage />
             ) : (
               children
             )}
