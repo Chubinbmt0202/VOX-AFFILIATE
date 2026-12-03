@@ -11,6 +11,7 @@ import {
   Modal,
   Radio,
   Select,
+  Skeleton,
   Space,
   Statistic,
   Tabs,
@@ -37,14 +38,18 @@ import {
 import {
   extractMediaList,
   normalizeScraperResult,
-  scrapeThreadsPost,
-  scrapeThreadsProfile,
   searchThreadsData,
   type SearchMode,
   type SearchSort,
   type ThreadsScraperPost,
   type ThreadsScraperResult,
 } from '../services/threadsScraperApi'
+import {
+  analyzeThreadsPost,
+  fetchThreadsUserAnalytics,
+  type ThreadsPostAnalysisResponse,
+  type ThreadsUserAnalyticsResponse,
+} from '../services/threadsAnalysisApi'
 import './PostAnalystPage.css'
 
 const { Text, Title } = Typography
@@ -136,7 +141,7 @@ function PostCard({
     <article className={`analyst-post-card ${isReply ? 'is-reply' : ''}`}>
       <header className="analyst-post-header">
         <div className="analyst-post-author">
-          <Avatar src={post.author.profile_pic_url} size={36}>
+          <Avatar src={post.author.profile_picture ?? post.author.profile_pic_url} size={36}>
             {post.author.username.slice(0, 2).toUpperCase()}
           </Avatar>
           <div>
@@ -184,11 +189,11 @@ function PostCard({
       <PostMediaPreview post={post} />
 
       <footer className="analyst-post-stats">
-        <span><HeartOutlined /> {post.stats.like_count.toLocaleString('vi-VN')} Thích</span>
-        <span><CommentOutlined /> {post.stats.reply_count.toLocaleString('vi-VN')} Trả lời</span>
-        <span><RetweetOutlined /> {post.stats.repost_count.toLocaleString('vi-VN')} Đăng lại</span>
-        <span><FileTextOutlined /> {post.stats.quote_count.toLocaleString('vi-VN')} Trích dẫn</span>
-        <span><SendOutlined /> {post.stats.share_count.toLocaleString('vi-VN')} Chia sẻ</span>
+        <span><HeartOutlined /> {(post.stats?.like_count ?? 0).toLocaleString('vi-VN')} Thích</span>
+        <span><CommentOutlined /> {(post.stats?.reply_count ?? 0).toLocaleString('vi-VN')} Trả lời</span>
+        <span><RetweetOutlined /> {(post.stats?.repost_count ?? 0).toLocaleString('vi-VN')} Đăng lại</span>
+        <span><FileTextOutlined /> {(post.stats?.quote_count ?? 0).toLocaleString('vi-VN')} Trích dẫn</span>
+        <span><SendOutlined /> {(post.stats?.share_count ?? 0).toLocaleString('vi-VN')} Chia sẻ</span>
       </footer>
     </article>
   )
@@ -208,6 +213,9 @@ export function PostAnalystPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [result, setResult] = useState<ThreadsScraperResult | null>(null)
+  const [apiResponse, setApiResponse] = useState<unknown>(null)
+  const [postAnalysis, setPostAnalysis] = useState<ThreadsPostAnalysisResponse | null>(null)
+  const [userAnalytics, setUserAnalytics] = useState<ThreadsUserAnalyticsResponse | null>(null)
 
   const [jsonModalOpen, setJsonModalOpen] = useState(false)
   const [rawJsonInput, setRawJsonInput] = useState('')
@@ -230,6 +238,10 @@ export function PostAnalystPage() {
     )
   }, [allPosts])
 
+  const averageEngagementRate =
+    userAnalytics?.analytics?.totals?.averageEngagementRate ??
+    userAnalytics?.analytics?.totals?.engagementRate
+
   const handleAnalyzePost = async (overrideInput?: string) => {
     const target = (overrideInput ?? postInput).trim()
     if (!target) {
@@ -242,10 +254,26 @@ export function PostAnalystPage() {
     }
     setIsLoading(true)
     setErrorMessage(null)
+    setUserAnalytics(null)
     try {
-      const data = await scrapeThreadsPost(target)
-      setResult(data)
-      message.success('Đã thu thập dữ liệu bài đăng Threads.')
+      const analysis = await analyzeThreadsPost(target)
+      const replies = (analysis.replies?.items ?? []).flatMap((item) =>
+        'posts' in item && Array.isArray(item.posts) ? item.posts : [item as ThreadsScraperPost],
+      )
+      const post = {
+        ...analysis.post,
+        author: analysis.author ?? analysis.post.author,
+        replies,
+      }
+      setPostAnalysis(analysis)
+      setApiResponse(analysis)
+      setResult({
+        thread_count: 1 + replies.length,
+        threads: [{ posts: [post] }],
+        has_more: false,
+        next_cursor: null,
+      })
+      message.success('Đã phân tích bài viết bằng Threads Analytics API.')
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Không thể phân tích bài đăng.'
       setErrorMessage(msg)
@@ -274,7 +302,18 @@ export function PostAnalystPage() {
     setErrorMessage(null)
 
     try {
-      const data = await scrapeThreadsProfile(target, appendCursor)
+      const analytics = await fetchThreadsUserAnalytics(target, appendCursor)
+      const data: ThreadsScraperResult = {
+        user: analytics.profile,
+        thread_count: analytics.posts.length,
+        threads: analytics.posts.map((post) => ({ posts: [post] })),
+        next_cursor:
+          typeof analytics.next_cursor === 'string' ? analytics.next_cursor : null,
+        has_more: Boolean(analytics.has_more),
+      }
+      setPostAnalysis(null)
+      setUserAnalytics(analytics)
+      setApiResponse(analytics)
       if (appendCursor && result) {
         setResult({
           ...data,
@@ -329,6 +368,9 @@ export function PostAnalystPage() {
         limit: searchLimit,
         cursor: appendCursor,
       })
+      setPostAnalysis(null)
+      setUserAnalytics(null)
+      setApiResponse(data)
       if (appendCursor && result) {
         setResult({
           ...data,
@@ -364,6 +406,9 @@ export function PostAnalystPage() {
       const parsed: unknown = JSON.parse(rawJsonInput)
       const normalized = normalizeScraperResult(parsed)
       setResult(normalized)
+      setApiResponse(parsed)
+      setPostAnalysis(null)
+      setUserAnalytics(null)
       setErrorMessage(null)
       setJsonModalOpen(false)
       setRawJsonInput('')
@@ -374,9 +419,10 @@ export function PostAnalystPage() {
   }
 
   const handleCopyJson = async () => {
-    if (!result) return
+    const data = apiResponse ?? result
+    if (!data) return
     try {
-      await navigator.clipboard.writeText(JSON.stringify(result, null, 2))
+      await navigator.clipboard.writeText(JSON.stringify(data, null, 2))
       message.success('Đã sao chép JSON vào clipboard.')
     } catch {
       message.error('Không thể sao chép JSON.')
@@ -384,10 +430,11 @@ export function PostAnalystPage() {
   }
 
   const handleDownloadJson = () => {
-    if (!result) return
+    const data = apiResponse ?? result
+    if (!data) return
     downloadBlob(
       `threads-analysis-${Date.now()}.json`,
-      JSON.stringify(result, null, 2),
+      JSON.stringify(data, null, 2),
       'application/json;charset=utf-8',
     )
   }
@@ -417,16 +464,16 @@ export function PostAnalystPage() {
       [
         post.id,
         post.code,
-        post.author.username,
-        post.author.full_name,
-        post.author.is_verified ? 'true' : 'false',
+        post.author?.username ?? '',
+        post.author?.full_name ?? '',
+        post.author?.is_verified ? 'true' : 'false',
         post.type,
         post.published_at,
-        post.stats.like_count,
-        post.stats.reply_count,
-        post.stats.repost_count,
-        post.stats.quote_count,
-        post.stats.share_count,
+        post.stats?.like_count ?? 0,
+        post.stats?.reply_count ?? 0,
+        post.stats?.repost_count ?? 0,
+        post.stats?.quote_count ?? 0,
+        post.stats?.share_count ?? 0,
         post.link,
         post.text,
       ]
@@ -443,8 +490,7 @@ export function PostAnalystPage() {
         <div>
           <Title level={3}>Phân tích bài đăng &amp; Thu thập dữ liệu Threads</Title>
           <Text type="secondary">
-            Trích xuất bài viết, chuỗi hội thoại, hồ sơ người dùng, tìm kiếm từ khóa/tag và xuất JSON/CSV theo chuẩn{' '}
-            <code>omkarcloud/threads-scraper</code> (không cần API key hay proxy).
+            Phân tích bài viết và tài khoản qua backend Threads Analytics; tìm kiếm, hồ sơ và dữ liệu scraper cũng được gọi qua backend.
           </Text>
         </div>
         <Space wrap>
@@ -613,7 +659,9 @@ export function PostAnalystPage() {
                     </Button>
                   </div>
                   <pre className="analyst-json-pre">
-                    {result ? JSON.stringify(result, null, 2) : '// Chưa có dữ liệu. Hãy chạy phân tích hoặc nhấn "Nạp JSON".'}
+                    {apiResponse || result
+                      ? JSON.stringify(apiResponse ?? result, null, 2)
+                      : '// Chưa có dữ liệu. Hãy chạy phân tích hoặc nhấn "Nạp JSON".'}
                   </pre>
                 </div>
               ),
@@ -633,12 +681,27 @@ export function PostAnalystPage() {
         />
       )}
 
-      {result && activeTab !== 'json' && (
+      {isLoading && activeTab !== 'json' && (
+        <>
+          <div className="analyst-kpi-grid">
+            {[0, 1, 2, 3].map((item) => (
+              <Card className="analyst-panel" bordered={false} key={`skeleton-kpi-${item}`}>
+                <Skeleton active paragraph={{ rows: 1 }} />
+              </Card>
+            ))}
+          </div>
+          <Card className="analyst-panel" bordered={false}>
+            <Skeleton active avatar={{ size: 36, shape: 'circle' }} paragraph={{ rows: 4 }} />
+          </Card>
+        </>
+      )}
+
+      {result && !isLoading && activeTab !== 'json' && (
         <>
           {result.user && (
             <Card className="analyst-panel analyst-profile-card" bordered={false}>
               <div className="analyst-profile-row">
-                <Avatar src={result.user.profile_pic_url} size={56}>
+                <Avatar src={result.user.profile_picture ?? result.user.profile_pic_url} size={56}>
                   {result.user.username.slice(0, 2).toUpperCase()}
                 </Avatar>
                 <div className="analyst-profile-info">
@@ -649,7 +712,9 @@ export function PostAnalystPage() {
                     {result.user.is_verified && <CheckCircleFilled className="analyst-verified" />}
                     <Tag>@{result.user.username}</Tag>
                   </div>
-                  {result.user.bio && <Text type="secondary">{result.user.bio}</Text>}
+                  {(result.user.biography || result.user.bio) && (
+                    <Text type="secondary">{result.user.biography || result.user.bio}</Text>
+                  )}
                   <Space size={16} style={{ marginTop: 4 }}>
                     {typeof result.user.follower_count === 'number' && (
                       <Text strong>{result.user.follower_count.toLocaleString('vi-VN')} người theo dõi</Text>
@@ -661,6 +726,126 @@ export function PostAnalystPage() {
                 </div>
               </div>
             </Card>
+          )}
+
+          {postAnalysis?.analytics?.metrics && (
+            <div className="analyst-kpi-grid">
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic
+                  title="Điểm tương tác có trọng số"
+                  value={postAnalysis.analytics.metrics.weightedEngagementScore ?? 0}
+                />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic
+                  title="Tổng tương tác"
+                  value={postAnalysis.analytics.metrics.totalInteractions ?? 0}
+                />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                {postAnalysis.analytics.metrics.engagementRate == null ? (
+                  <Statistic title="Engagement rate" value="—" />
+                ) : (
+                  <Statistic
+                    title="Engagement rate"
+                    value={postAnalysis.analytics.metrics.engagementRate}
+                    suffix="%"
+                    precision={1}
+                  />
+                )}
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Space direction="vertical" size={4}>
+                  {postAnalysis.analytics.velocity?.weightedEngagementPerHour == null ? (
+                    <Statistic title="Tương tác có trọng số / giờ" value="—" />
+                  ) : (
+                    <Statistic
+                      title="Tương tác có trọng số / giờ"
+                      value={postAnalysis.analytics.velocity.weightedEngagementPerHour}
+                      precision={1}
+                    />
+                  )}
+                  {postAnalysis.analytics.velocity?.reason && (
+                    <Text type="secondary">{postAnalysis.analytics.velocity.reason}</Text>
+                  )}
+                </Space>
+              </Card>
+              {(postAnalysis.analytics.content?.hook || postAnalysis.replies?.sentiment) && (
+                <Card className="analyst-panel" bordered={false}>
+                  <Space direction="vertical" size={4}>
+                    {postAnalysis.analytics.content?.hook && (
+                      <Text>
+                        Hook: <Text strong>{postAnalysis.analytics.content.hook.type ?? 'Không rõ'}</Text>
+                      </Text>
+                    )}
+                    {postAnalysis.analytics.content?.format && (
+                      <Text>
+                        Định dạng: <Text strong>{postAnalysis.analytics.content.format}</Text>
+                      </Text>
+                    )}
+                    {postAnalysis.replies?.sentiment && (
+                      <Text>
+                        Cảm xúc replies:{' '}
+                        {Object.entries(postAnalysis.replies.sentiment.percentages ?? {})
+                          .map(([sentiment, percent]) => `${sentiment} ${percent}%`)
+                          .join(' · ') || 'Chưa có dữ liệu'}
+                      </Text>
+                    )}
+                  </Space>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {userAnalytics?.analytics?.totals && (
+            <div className="analyst-kpi-grid">
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic title="Tổng lượt thích" value={userAnalytics.analytics.totals.likeCount ?? 0} />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic title="Tổng trả lời" value={userAnalytics.analytics.totals.replyCount ?? 0} />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic
+                  title="Đăng lại & Trích dẫn"
+                  value={
+                    (userAnalytics.analytics.totals.repostCount ?? 0) +
+                    (userAnalytics.analytics.totals.quoteCount ?? 0)
+                  }
+                />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic
+                  title="Điểm tương tác có trọng số"
+                  value={userAnalytics.analytics.totals.weightedEngagementScore ?? 0}
+                />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic
+                  title="Bài viết đã phân tích"
+                  value={userAnalytics.analytics.totals.analyzedPostCount ?? userAnalytics.posts.length}
+                />
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                {averageEngagementRate == null ? (
+                  <Statistic title="Engagement rate trung bình" value="—" />
+                ) : (
+                  <Statistic
+                    title="Engagement rate trung bình"
+                    value={averageEngagementRate}
+                    suffix="%"
+                    precision={1}
+                  />
+                )}
+              </Card>
+              <Card className="analyst-panel" bordered={false}>
+                <Statistic
+                  title="Tần suất đăng (bài/ngày)"
+                  value={userAnalytics.analytics.posting?.postsPerDay ?? 0}
+                  precision={1}
+                />
+              </Card>
+            </div>
           )}
 
           {allPosts.length > 0 && (
@@ -693,7 +878,7 @@ export function PostAnalystPage() {
                 {result.users.map((user) => (
                   <div className="analyst-entity-item" key={user.username}>
                     <Space>
-                      <Avatar src={user.profile_pic_url}>
+                      <Avatar src={user.profile_picture ?? user.profile_pic_url}>
                         {user.username.slice(0, 2).toUpperCase()}
                       </Avatar>
                       <div>
@@ -722,7 +907,9 @@ export function PostAnalystPage() {
                       <Text strong>#{tag.name.replace(/^#/, '')}</Text>
                       <div>
                         <Text type="secondary" style={{ fontSize: 12 }}>
-                          {tag.thread_count.toLocaleString('vi-VN')} bài viết
+                          {typeof tag.thread_count === 'number'
+                            ? `${tag.thread_count.toLocaleString('vi-VN')} bài viết`
+                            : 'Số lượng bài viết không xác định'}
                         </Text>
                       </div>
                     </div>
