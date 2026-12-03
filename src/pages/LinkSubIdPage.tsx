@@ -1,14 +1,17 @@
 import './LinkSubIdPage.css'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
+  Alert,
   App as AntdApp,
   Button,
   Card,
   Checkbox,
   Drawer,
   Input,
+  InputNumber,
   Modal,
   Pagination,
+  Skeleton,
   Select,
   Space,
   Switch,
@@ -29,23 +32,33 @@ import {
   SearchOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
+import {
+  fetchShopeeProducts,
+  submitShopeeProduct,
+  type ShopeeProductInput,
+  type ShopeeProductRecord,
+} from '../services/shopeeProductsApi'
 
 const { Text, Title } = Typography
 
 type LinkStatus = 'active' | 'ending' | 'expired' | 'error' | 'paused'
 type LinkFilter = 'all' | LinkStatus
+type SubIdValues = [string, string, string, string]
 
 interface LinkEntry {
   key: string
   product: string
   productId: string
   category: string
-  subIds: [string, string, string]
+  subIds: SubIdValues
+  imageUrl?: string
+  shopName?: string
   productUrl: string
   shortUrl: string
   platform: 'TikTok' | 'Reels' | 'Shorts' | 'Threads'
   account: string
   commission: number
+  commissionAmount?: number
   xtra: number
   price: number
   clicks: number
@@ -54,6 +67,7 @@ interface LinkEntry {
   commissionEarned: number
   status: LinkStatus
   statusNote: string
+  isPosted?: boolean
 }
 
 const initialEntries: LinkEntry[] = [
@@ -62,7 +76,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Kéo cắt cành inox',
     productId: 'SP-10482',
     category: 'Shopee',
-    subIds: ['tiktok_n63', 'n63', 'vd118'],
+    subIds: ['tiktok', 'camp_garden', 'vd118', 'post'],
     productUrl: 'shopee.vn/.../at-0482',
     shortUrl: 'vox.link/01116',
     platform: 'TikTok',
@@ -82,7 +96,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Bình gốm cắm hoa 20cm',
     productId: 'SP-20931',
     category: 'Shopee',
-    subIds: ['reels_n67', 'n67', 'vd844'],
+    subIds: ['reels', 'camp_vase', 'vd844', 'post'],
     productUrl: 'shopee.vn/.../at-0931',
     shortUrl: 'vox.link/07044',
     platform: 'Reels',
@@ -102,7 +116,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Giấy gói hoa kraft (set 50)',
     productId: 'SP-33017',
     category: 'Shopee',
-    subIds: ['shorts_n65', 'n65', 'vd891'],
+    subIds: ['shorts', 'camp_flowerwrap', 'vd891', 'bio'],
     productUrl: 'shopee.vn/.../at-2019',
     shortUrl: 'vox.link/02091',
     platform: 'Shorts',
@@ -122,7 +136,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Xốp cắm hoa túi 5x4x2cm',
     productId: 'SP-44120',
     category: 'Shopee',
-    subIds: ['threads_n21', 'n21', 'post27'],
+    subIds: ['threads', 'camp_garden', 'post27', 'post'],
     productUrl: 'shopee.vn/.../at-4120',
     shortUrl: 'vox.link/02006',
     platform: 'Threads',
@@ -142,7 +156,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Bộ dụng cụ tỉa cành',
     productId: 'SP-51786',
     category: 'Shopee',
-    subIds: ['tiktok_n61', 'n61', 'vd128'],
+    subIds: ['tiktok', 'camp_garden', 'vd128', 'post'],
     productUrl: 'shopee.vn/.../at-1876',
     shortUrl: 'vox.link/01120',
     platform: 'TikTok',
@@ -162,7 +176,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Chậu nhựa treo ban công',
     productId: 'SP-61203',
     category: 'Shopee',
-    subIds: ['shorts_n65', 'n65', 'vd857'],
+    subIds: ['shorts', 'camp_balcony', 'vd857', 'bio'],
     productUrl: 'shopee.vn/.../at-1203',
     shortUrl: 'vox.link/05067',
     platform: 'Shorts',
@@ -182,7 +196,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Phân bón hữu cơ dạng viên',
     productId: 'SP-70555',
     category: 'Shopee',
-    subIds: ['tiktok_n63', 'n63', 'vd122'],
+    subIds: ['tiktok', 'camp_fertilizer', 'vd122', 'post'],
     productUrl: 'shopee.vn/.../at-0555',
     shortUrl: 'vox.link/03122',
     platform: 'TikTok',
@@ -202,7 +216,7 @@ const initialEntries: LinkEntry[] = [
     product: 'Hạt giống hoa hồng mini',
     productId: 'SP-81904',
     category: 'Shopee',
-    subIds: ['threads_n68', 'n68', 'post31'],
+    subIds: ['threads', 'camp_seeds', 'post31', 'bio'],
     productUrl: 'shopee.vn/.../at-9904',
     shortUrl: 'vox.link/19914',
     platform: 'Threads',
@@ -231,6 +245,104 @@ const statusLabels: Record<LinkStatus, string> = {
   paused: 'Tạm dừng',
 }
 
+const subIdDefinitions = [
+  { label: 'Kênh nguồn', example: 'threads' },
+  { label: 'Chiến dịch', example: 'camp_summer26' },
+  { label: 'Bài viết / nội dung', example: 'post_98765' },
+  { label: 'Vị trí đặt link', example: 'bio hoặc post' },
+] as const
+
+const emptySubIdValues: SubIdValues = ['', '', '', '']
+type SubIdOptionGroups = [string[], string[], string[], string[]]
+
+const initialSubIdOptions: SubIdOptionGroups = [
+  ['threads', 'tiktok', 'reels', 'shorts'],
+  ['camp_summer26', 'camp_garden', 'camp_vase'],
+  ['post_98765', 'vd118', 'vd844'],
+  ['bio', 'post'],
+]
+
+const emptyShopeeProduct: ShopeeProductInput = {
+  url: '',
+  name: '',
+  imageUrl: '',
+  images: [],
+  price: 0,
+  originalPrice: 0,
+  commissionRate: 0,
+  sales: 0,
+  rating: 0,
+  shopName: '',
+  affiliateShortUrl: '',
+}
+
+function isShopeeProductUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && (url.hostname === 'shopee.vn' || url.hostname.endsWith('.shopee.vn'))
+  } catch {
+    return false
+  }
+}
+
+function getLinkHref(value: string): string {
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`
+}
+
+function getShopeeItemId(product: ShopeeProductRecord): string {
+  if (product.itemId !== undefined) return String(product.itemId)
+  try {
+    const url = product.productUrl ?? product.url ?? ''
+    return new URL(url).pathname.split('/').filter(Boolean).at(-1) || 'SP-MỚI'
+  } catch {
+    return 'SP-MỚI'
+  }
+}
+
+function toLinkEntry(product: ShopeeProductRecord, index: number): LinkEntry {
+  const subIds: SubIdValues = [
+    product.subId1 ?? product.subIds?.[0] ?? '',
+    product.subId2 ?? product.subIds?.[1] ?? '',
+    product.subId3 ?? product.subIds?.[2] ?? '',
+    product.subId4 ?? product.subIds?.[3] ?? '',
+  ]
+  const source = subIds[0].toLowerCase()
+  const platformBySource: Record<string, LinkEntry['platform']> = {
+    tiktok: 'TikTok',
+    reels: 'Reels',
+    shorts: 'Shorts',
+    threads: 'Threads',
+  }
+  const productUrl = product.productUrl ?? product.url ?? ''
+  const identifier = product.id ?? product.itemId ?? `${productUrl}-${index}`
+
+  return {
+    key: `shopee-${identifier}`,
+    product: product.name,
+    productId: getShopeeItemId(product),
+    category: 'Shopee',
+    subIds,
+    imageUrl: product.imageUrl,
+    shopName: product.shopName,
+    productUrl,
+    shortUrl: product.affiliateShortUrl,
+    platform: platformBySource[source] ?? 'Threads',
+    account: subIds[1] || '—',
+    commission: product.commissionRate,
+    commissionAmount:
+      product.commissionAmount ?? (product.price * product.commissionRate) / 100,
+    xtra: 0,
+    price: product.price,
+    clicks: 0,
+    orders: 0,
+    conversionRate: 0,
+    commissionEarned: 0,
+    status: 'active',
+    statusNote: 'Đang chạy',
+    isPosted: product.isPosted ?? false,
+  }
+}
+
 interface LinkDraft {
   product: string
   productUrl: string
@@ -247,7 +359,7 @@ const emptyDraft: LinkDraft = {
 
 export function LinkSubIdPage() {
   const { message, modal } = AntdApp.useApp()
-  const [entries, setEntries] = useState(initialEntries)
+  const [entries, setEntries] = useState<LinkEntry[]>([])
   const [filter, setFilter] = useState<LinkFilter>('all')
   const [search, setSearch] = useState('')
   const [platformFilter, setPlatformFilter] = useState('all')
@@ -255,12 +367,53 @@ export function LinkSubIdPage() {
   const [groupFilter, setGroupFilter] = useState('all')
   const [commissionFilter, setCommissionFilter] = useState('all')
   const [sortBy, setSortBy] = useState('commission')
-  const [selectedKeys, setSelectedKeys] = useState<string[]>(['link-1', 'link-2'])
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const [currentPage, setCurrentPage] = useState(1)
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
+  const [productsLoadError, setProductsLoadError] = useState<string | null>(null)
+  const [productsReloadKey, setProductsReloadKey] = useState(0)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<LinkDraft>(emptyDraft)
   const [detailEntry, setDetailEntry] = useState<LinkEntry | null>(null)
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false)
+  const [createProductForm, setCreateProductForm] = useState<ShopeeProductInput>(emptyShopeeProduct)
+  const [createImagesText, setCreateImagesText] = useState('')
+  const [createSubIds, setCreateSubIds] = useState<SubIdValues>(emptySubIdValues)
+  const [subIdOptions, setSubIdOptions] = useState<SubIdOptionGroups>(initialSubIdOptions)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSubmittingProduct, setIsSubmittingProduct] = useState(false)
+
+  useEffect(() => {
+    let isCurrentRequest = true
+    void fetchShopeeProducts()
+      .then((products) => {
+        if (!isCurrentRequest) return
+        const apiEntries = products.map(toLinkEntry)
+        setEntries((current) => {
+          const localEntries = current.filter(
+            (entry) =>
+              entry.key.startsWith('local-') &&
+              !apiEntries.some((apiEntry) => apiEntry.productUrl === entry.productUrl),
+          )
+          return [...localEntries, ...apiEntries]
+        })
+        setProductsLoadError(null)
+      })
+      .catch((error: unknown) => {
+        if (!isCurrentRequest) return
+        setProductsLoadError(
+          error instanceof Error ? error.message : 'Không thể tải danh sách sản phẩm Shopee.',
+        )
+      })
+      .finally(() => {
+        if (isCurrentRequest) setIsLoadingProducts(false)
+      })
+
+    return () => {
+      isCurrentRequest = false
+    }
+  }, [productsReloadKey])
 
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -291,6 +444,19 @@ export function LinkSubIdPage() {
   const allVisibleSelected =
     visibleKeys.length > 0 && visibleKeys.every((key) => selectedKeys.includes(key))
   const selectedEntries = entries.filter((entry) => selectedKeys.includes(entry.key))
+  const manualProductImages = [
+    ...new Set([
+      createProductForm.imageUrl.trim(),
+      ...createImagesText.split(/[\n,]+/).map((image) => image.trim()),
+    ].filter(Boolean)),
+  ]
+  const discountPercent =
+    createProductForm.originalPrice > 0
+      ? Math.max(
+          0,
+          Math.round((1 - createProductForm.price / createProductForm.originalPrice) * 100),
+        )
+      : 0
 
   const copyText = async (value: string, success: string) => {
     try {
@@ -303,7 +469,7 @@ export function LinkSubIdPage() {
 
   const exportCsv = (rows = filteredEntries) => {
     const header =
-      'Sản phẩm,Sub_ID 1,Sub_ID 2,Sub_ID 3,Link rút gọn,Kênh,Tài khoản,Hoa hồng (%),Click,Đơn hàng,CR (%),Hoa hồng tạm tính,Trạng thái'
+      'Sản phẩm,Sub_ID 1 - Kênh nguồn,Sub_ID 2 - Chiến dịch,Sub_ID 3 - Bài viết/nội dung,Sub_ID 4 - Vị trí đặt link,Link rút gọn,Kênh,Tài khoản,Hoa hồng (%),Click,Đơn hàng,CR (%),Hoa hồng tạm tính,Trạng thái'
     const body = rows.map((entry) =>
       [
         entry.product,
@@ -334,10 +500,23 @@ export function LinkSubIdPage() {
     message.success(`Đã xuất ${rows.length} link ra CSV`)
   }
 
-  const openCreateModal = () => {
+  const openCreateDrawer = () => {
     setEditingKey(null)
     setDraft(emptyDraft)
-    setIsModalOpen(true)
+    setCreateProductForm(emptyShopeeProduct)
+    setCreateImagesText('')
+    setCreateSubIds(emptySubIdValues)
+    setSubmitError(null)
+    setIsCreateDrawerOpen(true)
+  }
+
+  const closeCreateDrawer = () => {
+    setIsCreateDrawerOpen(false)
+    setCreateProductForm(emptyShopeeProduct)
+    setCreateImagesText('')
+    setCreateSubIds(emptySubIdValues)
+    setSubmitError(null)
+    setIsSubmittingProduct(false)
   }
 
   const openEditModal = (entry: LinkEntry) => {
@@ -359,11 +538,16 @@ export function LinkSubIdPage() {
     const subIds = draft.subIds
       .split(',')
       .map((value) => value.trim())
-      .filter(Boolean)
-    if (subIds.length > 3) {
-      message.warning('Tối đa 3 Sub_ID cho mỗi link')
+    if (subIds.length > 4) {
+      message.warning('Tối đa 4 Sub_ID cho mỗi link')
       return
     }
+    const subIdValues: SubIdValues = [
+      subIds[0] ?? '',
+      subIds[1] ?? '',
+      subIds[2] ?? '',
+      subIds[3] ?? '',
+    ]
 
     if (editingKey) {
       setEntries((current) =>
@@ -374,11 +558,7 @@ export function LinkSubIdPage() {
                 product: draft.product.trim(),
                 productUrl: draft.productUrl.trim(),
                 shortUrl: draft.shortUrl.trim() || entry.shortUrl,
-                subIds: [
-                  subIds[0] ?? '',
-                  subIds[1] ?? '',
-                  subIds[2] ?? '',
-                ],
+                subIds: subIdValues,
               }
             : entry,
         ),
@@ -390,11 +570,7 @@ export function LinkSubIdPage() {
         key: `link-${Date.now()}`,
         product: draft.product.trim(),
         productId: 'SP-MỚI',
-        subIds: [
-          subIds[0] ?? '',
-          subIds[1] ?? '',
-          subIds[2] ?? '',
-        ],
+        subIds: subIdValues,
         productUrl: draft.productUrl.trim(),
         shortUrl: draft.shortUrl.trim() || `vox.link/${Date.now().toString().slice(-5)}`,
         clicks: 0,
@@ -409,6 +585,118 @@ export function LinkSubIdPage() {
       message.success('Đã tạo link và Sub_ID')
     }
     setIsModalOpen(false)
+  }
+
+  const updateCreateSubId = (index: number, values: string[]) => {
+    const value = values.at(-1) ?? ''
+    const nextSubIds: SubIdValues = [...createSubIds]
+    nextSubIds[index] = value
+    setCreateSubIds(nextSubIds)
+
+    if (!value) return
+    const nextOptions: SubIdOptionGroups = [
+      [...subIdOptions[0]],
+      [...subIdOptions[1]],
+      [...subIdOptions[2]],
+      [...subIdOptions[3]],
+    ]
+    if (!nextOptions[index].includes(value)) {
+      nextOptions[index].push(value)
+      setSubIdOptions(nextOptions)
+    }
+  }
+
+  const saveManualProduct = async () => {
+    const product = {
+      ...createProductForm,
+      url: createProductForm.url.trim(),
+      name: createProductForm.name.trim(),
+      imageUrl: createProductForm.imageUrl.trim(),
+      shopName: createProductForm.shopName.trim(),
+      affiliateShortUrl: createProductForm.affiliateShortUrl.trim(),
+      images: [
+        ...new Set([
+          createProductForm.imageUrl.trim(),
+          ...createImagesText.split(/[\n,]+/).map((image) => image.trim()),
+        ].filter(Boolean)),
+      ],
+      subId1: createSubIds[0],
+      subId2: createSubIds[1],
+      subId3: createSubIds[2],
+      subId4: createSubIds[3],
+    }
+
+    if (!isShopeeProductUrl(product.url)) {
+      message.warning('Vui lòng nhập URL sản phẩm HTTPS hợp lệ từ Shopee.')
+      return
+    }
+    if (
+      !product.name ||
+      !product.imageUrl ||
+      !product.shopName ||
+      !product.affiliateShortUrl ||
+      product.price <= 0 ||
+      product.originalPrice <= 0 ||
+      product.commissionRate < 0 ||
+      product.sales < 0 ||
+      product.rating < 0 ||
+      product.rating > 5
+    ) {
+      message.warning('Vui lòng nhập đầy đủ thông tin sản phẩm hợp lệ.')
+      return
+    }
+
+    setIsSubmittingProduct(true)
+    setSubmitError(null)
+    try {
+      await submitShopeeProduct(product)
+    } catch (error) {
+      const errorText = error instanceof Error ? error.message : 'Không thể gửi thông tin sản phẩm Shopee.'
+      setSubmitError(errorText)
+      message.error(errorText)
+      setIsSubmittingProduct(false)
+      return
+    }
+
+    const key = `local-${Date.now()}`
+    const source = createSubIds[0].toLowerCase()
+    const platformBySource: Record<string, LinkEntry['platform']> = {
+      tiktok: 'TikTok',
+      reels: 'Reels',
+      shorts: 'Shorts',
+      threads: 'Threads',
+    }
+    const newEntry: LinkEntry = {
+      ...initialEntries[0],
+      key,
+      product: product.name,
+      productId: product.url.split('/').filter(Boolean).at(-1) || 'SP-MỚI',
+      category: 'Shopee',
+      subIds: [...createSubIds],
+      imageUrl: product.imageUrl,
+      shopName: product.shopName,
+      productUrl: product.url,
+      shortUrl: product.affiliateShortUrl,
+      platform: platformBySource[source] ?? 'Threads',
+      account: createSubIds[1] || '—',
+      commission: product.commissionRate,
+      commissionAmount: (product.price * product.commissionRate) / 100,
+      xtra: 0,
+      price: product.price,
+      clicks: 0,
+      orders: 0,
+      conversionRate: 0,
+      commissionEarned: 0,
+      status: 'active',
+      statusNote: 'Đang chạy',
+      isPosted: false,
+    }
+    setEntries((current) => [newEntry, ...current])
+    setSelectedKeys((current) => [newEntry.key, ...current])
+    setProductsLoadError(null)
+    setIsLoadingProducts(false)
+    message.success('Đã gửi thông tin sản phẩm và tạo link cùng 4 Sub_ID.')
+    closeCreateDrawer()
   }
 
   const generateSubIds = () => {
@@ -426,6 +714,7 @@ export function LinkSubIdPage() {
             entry.subIds[0] || `sub1_${entry.key.replace('link-', '')}`,
             entry.subIds[1] || `sub2_${entry.key.replace('link-', '')}`,
             entry.subIds[2] || `sub3_${entry.key.replace('link-', '')}`,
+            entry.subIds[3] || `sub4_${entry.key.replace('link-', '')}`,
           ],
             }
           : entry,
@@ -475,17 +764,21 @@ export function LinkSubIdPage() {
     {
       title: 'SẢN PHẨM',
       key: 'product',
-      width: 176,
+      width: 220,
       render: (_, entry) => (
         <div className="link-product-cell">
-          <span className="link-product-thumb" aria-hidden="true">
-            {entry.product.charAt(0)}
-          </span>
+          {entry.imageUrl ? (
+            <img className="link-product-thumb link-product-thumb-image" src={entry.imageUrl} alt="" />
+          ) : (
+            <span className="link-product-thumb" aria-hidden="true">
+              {entry.product.charAt(0)}
+            </span>
+          )}
           <div className="link-product-copy">
             <Text className="link-product-name" ellipsis title={entry.product}>
               {entry.product}
             </Text>
-            <Text className="link-muted">{entry.productId} · {entry.category}</Text>
+            <Text className="link-muted">{entry.productId}</Text>
           </div>
         </div>
       ),
@@ -498,7 +791,7 @@ export function LinkSubIdPage() {
         <div className="link-subid-cell">
           {entry.subIds.map((subId, index) => (
             <Text key={`${entry.key}-sub-${index}`} className="link-subid-line">
-              <span>sub{index + 1}</span>
+              <span>subId{index + 1} · {subIdDefinitions[index].label}</span>
               <b>{subId || '—'}</b>
             </Text>
           ))}
@@ -514,26 +807,26 @@ export function LinkSubIdPage() {
       ),
     },
     {
-      title: 'LINK SẢN PHẨM / RÚT GỌN',
+      title: 'LINK AFFILIATE',
       key: 'short-link',
       width: 132,
       render: (_, entry) => (
         <div className="link-url-cell">
-          <Text ellipsis title={entry.productUrl}>{entry.productUrl}</Text>
           <a
-            href={`https://${entry.shortUrl}`}
+            href={getLinkHref(entry.shortUrl)}
             onClick={(event) => {
               event.preventDefault()
-              void copyText(`https://${entry.shortUrl}`, 'Đã sao chép link rút gọn')
+              void copyText(getLinkHref(entry.shortUrl), 'Đã sao chép link rút gọn')
             }}
           >
             {entry.shortUrl}
           </a>
+          <Text ellipsis title={entry.productUrl}>{entry.productUrl}</Text>
           <Button
             type="link"
             size="small"
             icon={<CopyOutlined />}
-            onClick={() => void copyText(`https://${entry.shortUrl}`, 'Đã sao chép link')}
+            onClick={() => void copyText(getLinkHref(entry.shortUrl), 'Đã sao chép link')}
           >
             Copy link
           </Button>
@@ -541,16 +834,13 @@ export function LinkSubIdPage() {
       ),
     },
     {
-      title: 'KÊNH & TÀI KHOẢN',
-      key: 'account',
+      title: 'CỬA HÀNG',
+      key: 'shop',
       width: 108,
       render: (_, entry) => (
-        <div className="link-account-cell">
-          <Tag bordered={false} className={`link-platform-tag link-platform-${entry.platform.toLowerCase()}`}>
-            {entry.platform}
-          </Tag>
-          <Text className="link-muted">{entry.account}</Text>
-        </div>
+        <Text className="link-muted" ellipsis={{ tooltip: entry.shopName || '—' }}>
+          {entry.shopName || '—'}
+        </Text>
       ),
     },
     {
@@ -559,32 +849,23 @@ export function LinkSubIdPage() {
       width: 106,
       render: (_, entry) => (
         <div className="link-commission-cell">
-          <Text strong>{entry.commission}% <Tag bordered={false}>+{entry.xtra}% Xtra</Tag></Text>
-          <Text className="link-muted">Giá {formatCurrency(entry.price)}</Text>
+          <Text strong>{entry.commission}% hoa hồng</Text>
+          <Text className="link-muted">~{formatCurrency(entry.commissionAmount ?? 0)}</Text>
         </div>
       ),
     },
     {
-      title: 'HIỆU SUẤT',
-      key: 'performance',
-      width: 123,
-      render: (_, entry) => (
-        <div className="link-performance-cell">
-          <Text strong>{formatNumber(entry.clicks)} click → {entry.orders} đơn</Text>
-          <Text className="link-muted">CR {entry.conversionRate}% · HH {formatCurrency(entry.commissionEarned)}</Text>
-        </div>
-      ),
-    },
-    {
-      title: 'TRẠNG THÁI',
-      key: 'status',
+      title: 'TRẠNG THÁI ĐĂNG BÀI',
+      key: 'posted-status',
       width: 120,
       render: (_, entry) => (
         <div className="link-status-cell">
-          <Tag bordered={false} className={`link-status-tag link-status-${entry.status}`}>
-            {statusLabels[entry.status]}
+          <Tag
+            bordered={false}
+            color={entry.isPosted ? 'green' : 'default'}
+          >
+            {entry.isPosted ? 'Đã đăng' : 'Chưa đăng'}
           </Tag>
-          <Text className="link-muted">{entry.statusNote}</Text>
         </div>
       ),
     },
@@ -632,7 +913,7 @@ export function LinkSubIdPage() {
   ]
 
   const countForStatus = (status: LinkFilter) =>
-    status === 'all' ? 1420 : status === 'active' ? 1284 : status === 'ending' ? 18 : status === 'expired' ? 9 : status === 'error' ? 109 : 0
+    status === 'all' ? entries.length : entries.filter((entry) => entry.status === status).length
 
   return (
     <main className="link-subid-page">
@@ -678,7 +959,7 @@ export function LinkSubIdPage() {
 
       <div className="link-main-actions">
         <Space wrap>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateDrawer}>
             Tạo Link &amp; Sub_ID
           </Button>
           <Button icon={<ThunderboltOutlined />} onClick={generateSubIds}>
@@ -819,17 +1100,44 @@ export function LinkSubIdPage() {
         )}
 
         <div className="link-table-scroll">
-          <Table<LinkEntry>
-            rowKey="key"
-            columns={columns}
-            dataSource={filteredEntries}
-            pagination={false}
-            scroll={{ x: 1120 }}
-            size="small"
-            rowClassName={(entry) =>
-              selectedKeys.includes(entry.key) ? 'link-subid-row link-subid-row-selected' : 'link-subid-row'
-            }
-          />
+          {productsLoadError && (
+            <Alert
+              type="error"
+              showIcon
+              message="Không tải được danh sách sản phẩm Shopee"
+              description={productsLoadError}
+              action={
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setProductsLoadError(null)
+                    setIsLoadingProducts(true)
+                    setProductsReloadKey((current) => current + 1)
+                  }}
+                >
+                  Thử lại
+                </Button>
+              }
+            />
+          )}
+          {isLoadingProducts ? (
+            <div className="link-products-skeleton" aria-label="Đang tải danh sách sản phẩm">
+              <Skeleton active paragraph={{ rows: 7 }} />
+            </div>
+          ) : (
+            <Table<LinkEntry>
+              rowKey="key"
+              columns={columns}
+              dataSource={filteredEntries}
+              pagination={false}
+              scroll={{ x: 1120 }}
+              size="small"
+              locale={{ emptyText: 'Chưa có sản phẩm Shopee nào.' }}
+              rowClassName={(entry) =>
+                selectedKeys.includes(entry.key) ? 'link-subid-row link-subid-row-selected' : 'link-subid-row'
+              }
+            />
+          )}
         </div>
         <footer className="link-pagination-footer">
           <Text>
@@ -882,15 +1190,261 @@ export function LinkSubIdPage() {
             />
           </label>
           <label>
-            <span>Sub_ID (tối đa 3, phân cách bằng dấu phẩy)</span>
+            <span>Sub_ID (tối đa 4, phân cách bằng dấu phẩy)</span>
             <Input
               value={draft.subIds}
               onChange={(event) => setDraft((current) => ({ ...current, subIds: event.target.value }))}
-              placeholder="tiktok_n01, n01, vd001"
+              placeholder="threads, camp_summer26, post_98765, bio"
             />
           </label>
         </div>
       </Modal>
+
+      <Drawer
+        title="Tạo link Shopee & Sub_ID"
+        open={isCreateDrawerOpen}
+        onClose={closeCreateDrawer}
+        width={1000}
+        className="link-create-drawer"
+        destroyOnHidden
+        footer={
+          <div className="link-create-footer">
+            <Button onClick={closeCreateDrawer}>Hủy</Button>
+            <Button
+              type="primary"
+              onClick={() => void saveManualProduct()}
+              loading={isSubmittingProduct}
+            >
+              Tạo link &amp; Sub_ID
+            </Button>
+          </div>
+        }
+      >
+        <div className="link-create-form">
+          <div className="link-create-fields">
+            <label>
+              <span>URL sản phẩm Shopee</span>
+              <Input
+                value={createProductForm.url}
+                onChange={(event) =>
+                  setCreateProductForm((current) => ({ ...current, url: event.target.value }))
+                }
+                placeholder="https://shopee.vn/product/123456789/23456789012"
+              />
+            </label>
+            <label>
+              <span>Tên sản phẩm</span>
+              <Input
+                value={createProductForm.name}
+                onChange={(event) =>
+                  setCreateProductForm((current) => ({ ...current, name: event.target.value }))
+                }
+                placeholder="Tên sản phẩm"
+              />
+            </label>
+            <label>
+              <span>Ảnh đại diện (imageUrl)</span>
+              <Input
+                value={createProductForm.imageUrl}
+                onChange={(event) =>
+                  setCreateProductForm((current) => ({ ...current, imageUrl: event.target.value }))
+                }
+                placeholder="https://example.com/product.jpg"
+              />
+            </label>
+            <label>
+              <span>Danh sách ảnh (mỗi URL một dòng)</span>
+              <Input.TextArea
+                rows={2}
+                value={createImagesText}
+                onChange={(event) => setCreateImagesText(event.target.value)}
+                placeholder={'https://example.com/product-1.jpg\nhttps://example.com/product-2.jpg'}
+              />
+            </label>
+            {manualProductImages.length > 0 && (
+              <div className="link-image-attach-preview">
+                <Text type="secondary">Xem trước ảnh sản phẩm</Text>
+                <div className="link-image-attach-list">
+                  {manualProductImages.map((image, index) => (
+                    <figure key={`${image}-${index}`}>
+                      <img
+                        src={image}
+                        alt={`${createProductForm.name || 'Sản phẩm'} - ảnh ${index + 1}`}
+                      />
+                      <figcaption>{index === 0 ? 'Ảnh đại diện' : `Ảnh ${index + 1}`}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="link-manual-numbers-grid">
+              <label>
+                <span>Giá hiện tại</span>
+                <InputNumber
+                  min={0}
+                  value={createProductForm.price || null}
+                  onChange={(value) =>
+                    setCreateProductForm((current) => ({ ...current, price: value ?? 0 }))
+                  }
+                  placeholder="249000"
+                  style={{ width: '100%' }}
+                />
+              </label>
+              <label>
+                <span>Giá gốc</span>
+                <InputNumber
+                  min={0}
+                  value={createProductForm.originalPrice || null}
+                  onChange={(value) =>
+                    setCreateProductForm((current) => ({ ...current, originalPrice: value ?? 0 }))
+                  }
+                  placeholder="399000"
+                  style={{ width: '100%' }}
+                />
+              </label>
+              <label>
+                <span>Hoa hồng (%)</span>
+                <InputNumber
+                  min={0}
+                  value={createProductForm.commissionRate || null}
+                  onChange={(value) =>
+                    setCreateProductForm((current) => ({ ...current, commissionRate: value ?? 0 }))
+                  }
+                  placeholder="12.5"
+                  style={{ width: '100%' }}
+                />
+              </label>
+              <label>
+                <span>Đã bán</span>
+                <InputNumber
+                  min={0}
+                  value={createProductForm.sales || null}
+                  onChange={(value) =>
+                    setCreateProductForm((current) => ({ ...current, sales: value ?? 0 }))
+                  }
+                  placeholder="1540"
+                  style={{ width: '100%' }}
+                />
+              </label>
+              <label>
+                <span>Đánh giá</span>
+                <InputNumber
+                  min={0}
+                  max={5}
+                  step={0.1}
+                  precision={1}
+                  value={createProductForm.rating || null}
+                  onChange={(value) =>
+                    setCreateProductForm((current) => ({ ...current, rating: value ?? 0 }))
+                  }
+                  placeholder="4.9"
+                  style={{ width: '100%' }}
+                />
+              </label>
+            </div>
+            <label>
+              <span>Tên shop</span>
+              <Input
+                value={createProductForm.shopName}
+                onChange={(event) =>
+                  setCreateProductForm((current) => ({ ...current, shopName: event.target.value }))
+                }
+                placeholder="Tên shop"
+              />
+            </label>
+            <label>
+              <span>Link Affiliate rút gọn</span>
+              <Input
+                value={createProductForm.affiliateShortUrl}
+                onChange={(event) =>
+                  setCreateProductForm((current) => ({
+                    ...current,
+                    affiliateShortUrl: event.target.value,
+                  }))
+                }
+                placeholder="https://s.shopee.vn/..."
+              />
+            </label>
+
+            {submitError && (
+              <Alert
+                type="error"
+                showIcon
+                message="Không gửi được thông tin sản phẩm"
+                description={submitError}
+              />
+            )}
+          </div>
+
+          <div className="link-create-side">
+            {(createProductForm.name || createProductForm.imageUrl) && (
+              <Card className="link-product-preview-card" size="small">
+                <div className="link-product-preview">
+                  {createProductForm.imageUrl && (
+                    <img
+                      className="link-product-preview-image"
+                      src={createProductForm.imageUrl}
+                      alt={createProductForm.name || 'Ảnh sản phẩm'}
+                    />
+                  )}
+                  <div className="link-product-preview-info">
+                    <Text strong>{createProductForm.name || 'Tên sản phẩm'}</Text>
+                    <Text type="secondary">{createProductForm.shopName || 'Tên shop'}</Text>
+                    <Text type="secondary">{createProductForm.url || 'URL sản phẩm Shopee'}</Text>
+                  </div>
+                </div>
+
+                <div className="link-product-preview-grid">
+                  <div><Text type="secondary">Giá hiện tại</Text><strong>{formatCurrency(createProductForm.price)}</strong></div>
+                  <div><Text type="secondary">Giá gốc</Text><strong>{formatCurrency(createProductForm.originalPrice)}</strong></div>
+                  <div><Text type="secondary">Giảm giá</Text><strong>{discountPercent}%</strong></div>
+                  <div><Text type="secondary">Hoa hồng</Text><strong>{createProductForm.commissionRate}%</strong></div>
+                  <div>
+                    <Text type="secondary">Tiền hoa hồng ước tính</Text>
+                    <strong>
+                      {formatCurrency(Math.round(createProductForm.price * createProductForm.commissionRate / 100))}
+                    </strong>
+                  </div>
+                  <div><Text type="secondary">Đã bán</Text><strong>{formatNumber(createProductForm.sales)}</strong></div>
+                  <div><Text type="secondary">Đánh giá</Text><strong>{createProductForm.rating.toFixed(1)} / 5</strong></div>
+                </div>
+
+                <div className="link-product-preview-urls">
+                  <Text type="secondary">Link sản phẩm</Text>
+                  <a href={getLinkHref(createProductForm.url)} target="_blank" rel="noreferrer">
+                    {createProductForm.url || 'Chưa nhập'}
+                  </a>
+                  <Text type="secondary">Link Affiliate</Text>
+                  <a href={getLinkHref(createProductForm.affiliateShortUrl)} target="_blank" rel="noreferrer">
+                    {createProductForm.affiliateShortUrl || 'Chưa nhập'}
+                  </a>
+                </div>
+              </Card>
+            )}
+
+            <section className="link-create-subids">
+              <div>
+                <Text strong>Thiết lập 4 Sub_ID</Text>
+                <Text type="secondary">Mỗi trường tương ứng với một chiều theo dõi riêng.</Text>
+              </div>
+              {subIdDefinitions.map((definition, index) => (
+                <label key={definition.label}>
+                  <span>subId{index + 1} · {definition.label}</span>
+                  <Select
+                    mode="tags"
+                    maxCount={1}
+                    value={createSubIds[index] ? [createSubIds[index]] : []}
+                    onChange={(values: string[]) => updateCreateSubId(index, values)}
+                    options={subIdOptions[index].map((value) => ({ value, label: value }))}
+                    placeholder={definition.example}
+                    tokenSeparators={[',']}
+                  />
+                </label>
+              ))}
+            </section>
+          </div>
+        </div>
+      </Drawer>
 
       {detailEntry && (
         <LinkDetailDrawer
@@ -944,34 +1498,28 @@ function LinkDetailDrawer({
   onToggleStatus,
 }: LinkDetailDrawerProps) {
   const { message } = AntdApp.useApp()
-  const [campaign, setCampaign] = useState(() =>
-    entry.product
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, ''),
-  )
-  const [dateFormat, setDateFormat] = useState('ddMMyy')
+  const [source, setSource] = useState(entry.subIds[0] || entry.platform.toLowerCase())
+  const [campaign, setCampaign] = useState(entry.subIds[1] || '')
+  const [contentId, setContentId] = useState(entry.subIds[2] || '')
+  const [placement, setPlacement] = useState(entry.subIds[3] || 'post')
   const [addSuffix, setAddSuffix] = useState(true)
   const [normalizeText, setNormalizeText] = useState(true)
-  const [platform, setPlatform] = useState(entry.platform.toLowerCase())
-  const [accountId, setAccountId] = useState(entry.subIds[1] || 'n03')
-  const normalizedCampaign = normalizeText
-    ? campaign
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '_')
-    : campaign
+  const normalizeSubId = (value: string) =>
+    normalizeText
+      ? value
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9_]+/g, '_')
+      : value
   const previewSubId = [
-    platform,
-    accountId,
-    normalizedCampaign,
-    dateFormat === 'ddMMyy' ? '281126' : '2026-11-28',
+    normalizeSubId(source),
+    normalizeSubId(campaign),
+    normalizeSubId(contentId),
+    normalizeSubId(placement),
   ].join('_')
 
-  const subIdLabels = ['kênh', 'nick', 'video']
+  const subIdLabels = ['Kênh nguồn', 'Chiến dịch', 'Bài viết/nội dung', 'Vị trí đặt link']
   const contentItems = [
     {
       name: 'video_118.mp4',
@@ -1045,13 +1593,13 @@ function LinkDetailDrawer({
           </div>
           <div className="link-detail-short-url">
             <Text>Link rút gọn:</Text>
-            <a href={`https://${entry.shortUrl}`} onClick={(event) => {
+            <a href={getLinkHref(entry.shortUrl)} onClick={(event) => {
               event.preventDefault()
-              onCopy(`https://${entry.shortUrl}`)
+              onCopy(getLinkHref(entry.shortUrl))
             }}>
               {entry.shortUrl}
             </a>
-            <Button size="small" icon={<CopyOutlined />} onClick={() => onCopy(`https://${entry.shortUrl}`)}>
+            <Button size="small" icon={<CopyOutlined />} onClick={() => onCopy(getLinkHref(entry.shortUrl))}>
               Copy
             </Button>
           </div>
@@ -1093,30 +1641,20 @@ function LinkDetailDrawer({
         <section className="link-detail-section">
           <h3>Sub_ID Builder</h3>
           <div className="link-detail-template">
-            <code>{'{Platform}'}</code>_<code>{'{AccountID}'}</code>_<code>{'{Campaign}'}</code>_<code>{'{Date}'}</code>
+            <code>{'{Source}'}</code>_<code>{'{Campaign}'}</code>_<code>{'{Content}'}</code>_<code>{'{Placement}'}</code>
           </div>
           <div className="link-detail-builder-grid">
+            <Input aria-label="Kênh nguồn Sub_ID" placeholder="Kênh nguồn" value={source} onChange={(event) => setSource(event.target.value)} />
+            <Input aria-label="Chiến dịch Sub_ID" placeholder="Chiến dịch" value={campaign} onChange={(event) => setCampaign(event.target.value)} />
+            <Input aria-label="Bài viết hoặc nội dung Sub_ID" placeholder="Bài viết / nội dung" value={contentId} onChange={(event) => setContentId(event.target.value)} />
             <Select
-              aria-label="Platform Sub_ID"
-              value={platform}
-              onChange={setPlatform}
-              options={['tiktok', 'reels', 'shorts', 'threads'].map((value) => ({ value, label: `Platform: ${value}` }))}
-            />
-            <Select
-              aria-label="AccountID Sub_ID"
-              value={accountId}
-              onChange={setAccountId}
-              options={[accountId, 'n03', 'n01', 'n07'].filter((value, index, values) => values.indexOf(value) === index).map((value) => ({ value, label: `AccountID: ${value}` }))}
-            />
-            <Input aria-label="Campaign Sub_ID" value={campaign} onChange={(event) => setCampaign(event.target.value)} />
-            <Select
-              aria-label="Định dạng ngày Sub_ID"
-              value={dateFormat}
-              onChange={setDateFormat}
-              options={[
-                { value: 'ddMMyy', label: 'Date: ddMMyy' },
-                { value: 'yyyy-MM-dd', label: 'Date: yyyy-MM-dd' },
-              ]}
+              aria-label="Vị trí đặt link Sub_ID"
+              value={placement}
+              onChange={setPlacement}
+              options={[...new Set([placement, 'bio', 'post'])].map((value) => ({
+                value,
+                label: `Vị trí: ${value}`,
+              }))}
             />
           </div>
           <div className="link-detail-preview">
