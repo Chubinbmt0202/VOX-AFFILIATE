@@ -28,10 +28,19 @@ import hangerTemplateImage from '../assets/media-template-hanger.png'
 import jacketTemplateImage from '../assets/media-template-jacket.png'
 import standingTemplateImage from '../assets/media-template-standing.png'
 import walkingTemplateImage from '../assets/media-template-walking.png'
+import { saveRenderedImages } from '../services/renderedMedia'
+import type { RenderProductPrefill } from '../types/renderProduct'
 import './RenderProductPage.css'
 
 const { Text, Title } = Typography
 const { TextArea } = Input
+
+interface RenderSourcePhoto {
+  id: string
+  label: string
+  color: string
+  imageUrl?: string
+}
 
 const workflowSteps = [
   { title: 'Sản phẩm & ảnh nguồn', description: 'Đang thực hiện' },
@@ -40,7 +49,7 @@ const workflowSteps = [
   { title: 'Render & duyệt', description: 'Hoàn tất ảnh' },
 ]
 
-const sourcePhotos = [
+const sourcePhotos: RenderSourcePhoto[] = [
   { id: 'photo-1', label: 'Nền trắng', color: '#f2e3d6' },
   { id: 'photo-2', label: 'Nền trắng', color: '#e8d4c4' },
   { id: 'photo-3', label: 'Đời thực', color: '#c9d8c5' },
@@ -70,15 +79,29 @@ interface RenderResult {
   approved: boolean
 }
 
-export function RenderProductPage() {
+const formatCurrency = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)}₫`
+
+interface RenderProductPageProps {
+  initialProduct?: RenderProductPrefill | null
+}
+
+export function RenderProductPage({ initialProduct = null }: RenderProductPageProps) {
   const { message } = AntdApp.useApp()
   const [step, setStep] = useState(0)
-  const [productUrl, setProductUrl] = useState(availableLinks[0].url)
-  const [productName, setProductName] = useState('Kéo cắt cành inox')
+  const [productUrl, setProductUrl] = useState(initialProduct?.url ?? availableLinks[0].url)
+  const [productName, setProductName] = useState(initialProduct?.name ?? 'Kéo cắt cành inox')
   const [linkPickerOpen, setLinkPickerOpen] = useState(false)
-  const [selectedPhotos, setSelectedPhotos] = useState(['photo-1', 'photo-3', 'photo-6'])
+  const [selectedPhotos, setSelectedPhotos] = useState(
+    initialProduct?.images.length
+      ? initialProduct.images.map((_, index) => `product-source-${index}`)
+      : ['photo-1', 'photo-3', 'photo-6'],
+  )
   const [selectedStyle, setSelectedStyle] = useState('clean')
-  const [prompt, setPrompt] = useState('Tạo ảnh sản phẩm kéo cắt cành inox sắc nét, chất liệu thép không gỉ, ánh sáng tự nhiên, giữ nguyên hình dáng và chi tiết sản phẩm.')
+  const [prompt, setPrompt] = useState(
+    initialProduct
+      ? `Tạo ảnh sản phẩm ${initialProduct.name} sắc nét, ánh sáng tự nhiên, giữ nguyên hình dáng và chi tiết sản phẩm.`
+      : 'Tạo ảnh sản phẩm kéo cắt cành inox sắc nét, chất liệu thép không gỉ, ánh sáng tự nhiên, giữ nguyên hình dáng và chi tiết sản phẩm.',
+  )
   const [aspectRatio, setAspectRatio] = useState('4:5')
   const [quality, setQuality] = useState('standard')
   const [imageCount, setImageCount] = useState(4)
@@ -88,6 +111,15 @@ export function RenderProductPage() {
   const [results, setResults] = useState<RenderResult[]>([])
 
   const currentStyle = imageStyles.find((style) => style.id === selectedStyle) ?? imageStyles[0]
+  const productSourcePhotos: RenderSourcePhoto[] = initialProduct?.images.length
+    ? initialProduct.images.map((imageUrl, index) => ({
+        id: `product-source-${index}`,
+        label: `Ảnh sản phẩm ${index + 1}`,
+        color: '#f2e3d6',
+        imageUrl,
+      }))
+    : sourcePhotos
+  const productImageUrl = initialProduct?.imageUrl ?? initialProduct?.images[0]
 
   const loadProduct = () => {
     if (!productUrl.trim()) {
@@ -146,13 +178,38 @@ export function RenderProductPage() {
   }
 
   const saveToMedia = () => {
-    const approvedCount = results.filter((result) => result.approved).length
-    if (!approvedCount) {
-      message.warning('Duyệt ít nhất một ảnh trước khi lưu vào kho Media')
+    if (!results.length) {
+      message.warning('Chưa có ảnh render để lưu vào Media gốc')
       return
     }
-    message.success(`Đã lưu ${approvedCount} ảnh vào Kho Media`)
-    window.history.pushState(null, '', '/media-library')
+
+    const createdAt = new Date().toISOString()
+    try {
+      saveRenderedImages(
+        results.map((result, index) => ({
+          id: `${createdAt}-${result.id}-${index}`,
+          productId: initialProduct?.productId ?? 'SP-10482',
+          productName,
+          productImage: initialProduct?.imageUrl ?? initialProduct?.images[0],
+          image: result.image,
+          price: initialProduct?.price ?? 89000,
+          commissionRate: initialProduct?.commissionRate ?? 8,
+          shopName: initialProduct?.shopName ?? 'Shopee Mall',
+          ratio: aspectRatio,
+          createdAt,
+        })),
+      )
+    } catch (error) {
+      message.error(
+        error instanceof Error
+          ? `Không thể lưu ảnh vào Kho Media: ${error.message}`
+          : 'Không thể lưu ảnh vào Kho Media.',
+      )
+      return
+    }
+
+    message.success(`Đã lưu ${results.length} ảnh vào Media gốc`)
+    window.history.pushState(null, '', '/media-library?tab=originals')
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
@@ -171,41 +228,35 @@ export function RenderProductPage() {
             Dán link Shopee để lấy ảnh sản phẩm, hoặc chọn từ Quản lý Link &amp; Sub_ID.
           </Text>
 
-          <label className="render-field-label" htmlFor="render-product-link">
-            Link sản phẩm Shopee
-          </label>
-          <div className="render-link-row">
-            <Input
-              id="render-product-link"
-              value={productUrl}
-              onChange={(event) => setProductUrl(event.target.value)}
-              onPressEnter={loadProduct}
-            />
-            <Button type="primary" loading={isLoadingProduct} onClick={loadProduct}>
-              Lấy ảnh
-            </Button>
-            <Button icon={<LinkOutlined />} onClick={() => setLinkPickerOpen(true)}>
-              Chọn từ link đã có
-            </Button>
-          </div>
-
           <div className="render-product-card">
-            <div className="render-product-thumb" aria-hidden="true">✂</div>
+            {productImageUrl ? (
+              <img className="render-product-thumb render-product-image" src={productImageUrl} alt="" />
+            ) : (
+              <div className="render-product-thumb" aria-hidden="true">✂</div>
+            )}
             <div>
               <Text strong>{productName}</Text>
               <div className="render-product-meta">
-                SP-10482 · 89.000đ · 8 ảnh · hoa hồng 8% + 4% Xtra
+                {initialProduct
+                  ? `${initialProduct.productId} · ${formatCurrency(initialProduct.price)} · Hoa hồng ${
+                      initialProduct.commissionRate
+                    }%${
+                      initialProduct.commissionAmount
+                        ? ` (~${formatCurrency(initialProduct.commissionAmount)})`
+                        : ''
+                    }`
+                  : 'SP-10482 · 89.000đ · 8 ảnh · hoa hồng 8% + 4% Xtra'}
               </div>
             </div>
-            <Tag color="green">Shopee Mall</Tag>
+            <Tag color="green">{initialProduct?.shopName || 'Shopee Mall'}</Tag>
           </div>
 
           <div className="render-section-heading">
             <Title level={5}>Ảnh từ Shopee</Title>
-            <Text type="secondary">Đã chọn {selectedPhotos.length} / {sourcePhotos.length}</Text>
+            <Text type="secondary">Đã chọn {selectedPhotos.length} / {productSourcePhotos.length}</Text>
           </div>
           <div className="render-source-grid">
-            {sourcePhotos.map((photo, index) => (
+            {productSourcePhotos.map((photo, index) => (
               <label className="render-source-photo" key={photo.id}>
                 <div className="render-photo-art" style={{ backgroundColor: photo.color }}>
                   <Checkbox
@@ -213,7 +264,11 @@ export function RenderProductPage() {
                     onChange={(event) => toggleSourcePhoto(photo.id, event.target.checked)}
                     aria-label={`Chọn ${photo.label} ${index + 1}`}
                   />
-                  <span className="render-photo-placeholder" aria-hidden="true">✂</span>
+                  {photo.imageUrl ? (
+                    <img className="render-source-image" src={photo.imageUrl} alt={photo.label} />
+                  ) : (
+                    <span className="render-photo-placeholder" aria-hidden="true">✂</span>
+                  )}
                   <span className="render-photo-label">{photo.label}</span>
                 </div>
               </label>
@@ -344,7 +399,7 @@ export function RenderProductPage() {
         <div className="render-results-heading">
           <div>
             <Title level={4}>Bước 4 · Render &amp; duyệt ảnh</Title>
-            <Text type="secondary">Chọn ảnh đạt yêu cầu để lưu vào Kho Media.</Text>
+            <Text type="secondary">Lưu toàn bộ ảnh đã render vào Media gốc.</Text>
           </div>
           <Tag color={results.filter((result) => result.approved).length ? 'green' : 'default'}>
             {results.filter((result) => result.approved).length} ảnh đã duyệt
@@ -437,7 +492,11 @@ export function RenderProductPage() {
             <div className="render-summary-row">
               <Text type="secondary">Sản phẩm</Text>
               <Text strong>{productName}</Text>
-              <Text type="secondary">SP-10482 · 89.000đ</Text>
+              <Text type="secondary">
+                {initialProduct
+                  ? `${initialProduct.productId} · ${formatCurrency(initialProduct.price)}`
+                  : 'SP-10482 · 89.000đ'}
+              </Text>
             </div>
             <div className="render-summary-row">
               <Text type="secondary">Ảnh nguồn</Text>
@@ -470,7 +529,7 @@ export function RenderProductPage() {
           ) : (
             <>
               <Button icon={<ReloadOutlined />} disabled={isRendering} onClick={() => { setStep(2); setResults([]) }}>Chỉnh cấu hình</Button>
-              <Button type="primary" icon={<CheckOutlined />} onClick={saveToMedia}>Lưu ảnh đã duyệt</Button>
+              <Button type="primary" icon={<CheckOutlined />} onClick={saveToMedia}>Lưu tất cả ảnh vào Media gốc</Button>
             </>
           )}
         </Space>

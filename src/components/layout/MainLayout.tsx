@@ -9,7 +9,9 @@ import { MediaLibraryPage } from '../../pages/MediaLibraryPage'
 import { RenderProductPage } from '../../pages/RenderProductPage'
 import { PublisherPage } from '../../pages/PublisherPage'
 import { PostAnalystPage } from '../../pages/PostAnalystPage'
+import { ManualPostsPage } from '../../pages/ManualPostsPage'
 import { DashboardPage } from '../../pages/DashboardPage'
+import type { RenderProductPrefill } from '../../types/renderProduct'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -34,6 +36,7 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
   const [selectedKey, setSelectedKey] = useState(getKeyFromLocation)
   const [collapsed, setCollapsed] = useState(false)
   const [searchValue, setSearchValue] = useState('')
+  const [renderProduct, setRenderProduct] = useState<RenderProductPrefill | null>(null)
 
   useEffect(() => {
     if (!window.location.pathname.replace(/^\/|\/$/g, '')) {
@@ -41,7 +44,11 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
     }
 
     const handlePopState = () => {
-      setSelectedKey(getKeyFromLocation())
+      const nextKey = getKeyFromLocation()
+      setSelectedKey(nextKey)
+      if (nextKey !== 'ai-batch-render') {
+        setRenderProduct(null)
+      }
     }
 
     window.addEventListener('popstate', handlePopState)
@@ -50,6 +57,9 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
 
   const handleSelect = (key: string) => {
     setSelectedKey(key)
+    if (key !== 'ai-batch-render') {
+      setRenderProduct(null)
+    }
     if (window.location.pathname !== `/${key}`) {
       window.history.pushState(null, '', `/${key}`)
     }
@@ -91,11 +101,16 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
             ) : selectedKey === 'deal-hunting' ? (
               <DealHuntingPage />
             ) : selectedKey === 'link-subid' ? (
-              <LinkSubIdPage />
+              <LinkSubIdPage
+                onRenderProduct={(product) => {
+                  setRenderProduct(product)
+                  handleSelect('ai-batch-render')
+                }}
+              />
             ) : selectedKey === 'media-library' ? (
               <MediaLibraryPage />
             ) : selectedKey === 'ai-batch-render' ? (
-              <RenderProductPage />
+              <RenderProductPage initialProduct={renderProduct} />
             ) : selectedKey === 'auto-schedule' ? (
               <PublisherPage
                 onLogout={onLogout}
@@ -103,6 +118,8 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
               />
             ) : selectedKey === 'post-analyst' ? (
               <PostAnalystPage />
+            ) : selectedKey === 'manual-posts' ? (
+              <ManualPostsPage />
             ) : (
               children
             )}

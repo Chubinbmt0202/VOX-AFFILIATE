@@ -1,5 +1,5 @@
 import './MediaLibraryPage.css'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   App as AntdApp,
   Button,
@@ -26,6 +26,8 @@ import {
   initialFashionProducts,
 } from './MediaOriginalsTab'
 import type { FashionProduct } from './MediaOriginalsTab'
+import { getSavedRenderedImages } from '../services/renderedMedia'
+import type { SavedRenderedImage } from '../services/renderedMedia'
 
 const { Text, Title } = Typography
 
@@ -121,9 +123,28 @@ const formatCount = (value: number) => value.toLocaleString('vi-VN')
 
 export function MediaLibraryPage() {
   const { message } = AntdApp.useApp()
-  const [mediaTab, setMediaTab] = useState<MediaTab>('templates')
+  const [mediaTab, setMediaTab] = useState<MediaTab>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'originals'
+      ? 'originals'
+      : 'templates',
+  )
   const [mediaItems, setMediaItems] = useState(initialMedia)
   const [fashionProducts, setFashionProducts] = useState(initialFashionProducts)
+  const [savedRenderState] = useState<{
+    images: SavedRenderedImage[]
+    error: string | null
+  }>(() => {
+    try {
+      return { images: getSavedRenderedImages(), error: null }
+    } catch (error) {
+      return {
+        images: [],
+        error: error instanceof Error
+          ? `Không thể tải ảnh đã render: ${error.message}`
+          : 'Không thể tải ảnh đã render.',
+      }
+    }
+  })
   const [activeFilter, setActiveFilter] = useState<MediaFilter>('all')
   const [search, setSearch] = useState('')
   const [kindFilter, setKindFilter] = useState('all')
@@ -135,6 +156,49 @@ export function MediaLibraryPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [newMediaName, setNewMediaName] = useState('')
   const sourceItems = mediaItems
+  const savedRenderImages = savedRenderState.images
+
+  useEffect(() => {
+    if (savedRenderState.error) message.error(savedRenderState.error)
+  }, [message, savedRenderState.error])
+
+  const renderedProducts = useMemo(() => {
+    const products = new Map<string, FashionProduct>()
+    for (const renderedImage of savedRenderImages) {
+      const key = `rendered-${encodeURIComponent(renderedImage.productId)}-${encodeURIComponent(
+        renderedImage.productName,
+      )}`
+      const existing = products.get(key)
+      if (existing) {
+        existing.renders += 1
+        existing.unposted += 1
+        continue
+      }
+
+      products.set(key, {
+        key,
+        productId: renderedImage.productId,
+        shopName: renderedImage.shopName,
+        name: renderedImage.productName,
+        image: renderedImage.productImage || renderedImage.image,
+        price: renderedImage.price,
+        oldPrice: renderedImage.price,
+        commission: renderedImage.commissionRate,
+        xtra: 0,
+        discount: 0,
+        platform: renderedImage.shopName || 'Shopee',
+        rating: 0,
+        renders: 1,
+        posted: 0,
+        unposted: 1,
+      })
+    }
+    return [...products.values()]
+  }, [savedRenderImages])
+  const productsWithRenderedImages = useMemo(
+    () => [...renderedProducts, ...fashionProducts],
+    [fashionProducts, renderedProducts],
+  )
 
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -261,7 +325,7 @@ export function MediaLibraryPage() {
               setIsDetailOpen(false)
             }}
           >
-            Media gốc <span>1.286</span>
+            Media gốc <span>{(1286 + savedRenderImages.length).toLocaleString('vi-VN')}</span>
           </button>
           <button
             type="button"
@@ -282,7 +346,11 @@ export function MediaLibraryPage() {
       </header>
 
       {mediaTab === 'originals' ? (
-        <MediaOriginalsTab products={fashionProducts} />
+        <MediaOriginalsTab
+          key={savedRenderImages[0]?.id ?? 'no-saved-images'}
+          products={productsWithRenderedImages}
+          savedRenderImages={savedRenderImages}
+        />
       ) : (
         <>
       <section className="media-library-stats" aria-label="Thống kê thư viện media">

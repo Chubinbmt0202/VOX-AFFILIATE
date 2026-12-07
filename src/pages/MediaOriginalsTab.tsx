@@ -10,11 +10,14 @@ import walkingTemplateImage from '../assets/media-template-walking.png'
 import hangerTemplateImage from '../assets/media-template-hanger.png'
 import jacketTemplateImage from '../assets/media-template-jacket.png'
 import standingTemplateImage from '../assets/media-template-standing.png'
+import type { SavedRenderedImage } from '../services/renderedMedia'
 
 const { Text } = Typography
 
 export interface FashionProduct {
   key: string
+  productId?: string
+  shopName?: string
   name: string
   image: string
   price: number
@@ -109,6 +112,8 @@ interface RenderTemplate {
   ctr: string
   uses: number
   channels: string[]
+  image?: string
+  saved?: boolean
 }
 
 const renderTemplates: RenderTemplate[] = [
@@ -227,12 +232,15 @@ const formatCurrency = (value: number) =>
 
 interface MediaOriginalsTabProps {
   products: FashionProduct[]
+  savedRenderImages: SavedRenderedImage[]
 }
 
-export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
+export function MediaOriginalsTab({ products, savedRenderImages }: MediaOriginalsTabProps) {
   const { message } = AntdApp.useApp()
   const [selectedProductKey, setSelectedProductKey] = useState(products[0]?.key ?? '')
-  const [selectedTemplateKey, setSelectedTemplateKey] = useState('price-frame')
+  const [selectedTemplateKey, setSelectedTemplateKey] = useState(
+    savedRenderImages[0] ? `saved-${savedRenderImages[0].id}` : 'price-frame',
+  )
   const [search, setSearch] = useState('')
   const [productSort, setProductSort] = useState('recent')
   const [productLabel, setProductLabel] = useState('all')
@@ -253,7 +261,33 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
         ? left.name.localeCompare(right.name)
         : right.renders - left.renders,
     )
-  const filteredTemplates = renderTemplates
+  const productRenderTemplates: RenderTemplate[] = savedRenderImages
+    .filter(
+      (image) =>
+        image.productId === selectedProduct?.productId &&
+        image.productName === selectedProduct.name,
+    )
+    .map((image) => ({
+      key: `saved-${image.id}`,
+      category: 'style',
+      name: image.productName,
+      subtitle: 'Ảnh AI',
+      badge: 'AI',
+      ratio: image.ratio,
+      color: '#f0f3f8',
+      accent: '#e94f17',
+      status: 'Chưa đăng',
+      statusType: 'pending',
+      resolution: '1080×1350',
+      size: '—',
+      edited: new Date(image.createdAt).toLocaleDateString('vi-VN'),
+      ctr: '—',
+      uses: 0,
+      channels: [],
+      image: image.image,
+      saved: true,
+    }))
+  const filteredTemplates = [...productRenderTemplates, ...renderTemplates]
     .filter((template) =>
       (templateCategory === 'all' || template.category === templateCategory) &&
       (templateRatio === 'all' || template.ratio === templateRatio) &&
@@ -264,11 +298,11 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
           template.status !== 'Cần xử lý') ||
         (templateStatus === 'needs-action' && template.status === 'Cần xử lý')),
     )
-    .sort((left, right) =>
-      templateSort === 'uses'
-        ? right.uses - left.uses
-        : right.edited.localeCompare(left.edited),
-    )
+    .sort((left, right) => {
+      if (templateSort === 'uses') return right.uses - left.uses
+      if (left.saved !== right.saved) return left.saved ? -1 : 1
+      return right.edited.localeCompare(left.edited)
+    })
   const selectedTemplate =
     filteredTemplates.find((template) => template.key === selectedTemplateKey) ??
     filteredTemplates[0] ??
@@ -277,8 +311,20 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
   return (
     <div className="media-originals-page">
       <section className="media-original-stats" aria-label="Thống kê media gốc">
-        <article><Text>SẢN PHẨM CÓ ẢNH</Text><strong>148</strong><small>Thời trang 92 · Chưa quay 56</small></article>
-        <article><Text>ẢNH ĐÃ RENDER</Text><strong>1.286</strong><small>Đang dùng: 331 ảnh</small></article>
+        <article>
+          <Text>SẢN PHẨM CÓ ẢNH</Text>
+          <strong>{(148 + products.filter((product) => product.productId).length).toLocaleString('vi-VN')}</strong>
+          <small>Thời trang 92 · Chưa quay 56</small>
+        </article>
+        <article>
+          <Text>ẢNH ĐÃ RENDER</Text>
+          <strong>{(1286 + savedRenderImages.length).toLocaleString('vi-VN')}</strong>
+          <small>
+            {savedRenderImages.length
+              ? `${savedRenderImages.length} ảnh mới được lưu`
+              : 'Đang dùng: 331 ảnh'}
+          </small>
+        </article>
         <article><Text>CHƯA ĐĂNG</Text><strong>412</strong><small>Sẵn sàng tạo bài</small></article>
         <article><Text>GIÁ ĐÃ ĐỔI</Text><strong className="warning">17</strong><small>Ảnh có thể lỗi thời</small></article>
         <article><Text>DUNG LƯỢNG</Text><strong>12,6 GB</strong><small>Trên 50 GB</small></article>
@@ -286,7 +332,9 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
 
       <section className="media-originals-layout" aria-label="Media gốc và mẫu render">
         <aside className="media-product-sidebar">
-          <strong className="media-original-section-title">SẢN PHẨM (148)</strong>
+          <strong className="media-original-section-title">
+            SẢN PHẨM ({148 + products.filter((product) => product.productId).length})
+          </strong>
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -323,7 +371,10 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
                 <img src={product.image} alt="" />
                 <span>
                   <strong>{product.name}</strong>
-                  <small>{product.rating}★ · {product.renders} ảnh · {product.posted} đã đăng</small>
+                  <small>
+                    {product.rating > 0 ? `${product.rating}★ · ` : ''}
+                    {product.renders} ảnh · {product.posted} đã đăng
+                  </small>
                 </span>
               </button>
             ))}
@@ -343,9 +394,15 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
               <div className="media-product-summary-info">
                 <strong>{selectedProduct.name}</strong>
                 <Text>
-                  {selectedProduct.price.toLocaleString('vi-VN')}₫ · Hoa hồng {selectedProduct.commission}% (+{selectedProduct.xtra}% Xtra) · Shopee · Sub_ID: fashion-{selectedProduct.key.slice(-1)}
+                  {selectedProduct.price.toLocaleString('vi-VN')}₫ · Hoa hồng {selectedProduct.commission}%
+                  {selectedProduct.xtra ? ` (+${selectedProduct.xtra}% Xtra)` : ''}
+                  {' · '}{selectedProduct.platform} · {
+                    selectedProduct.productId
+                      ? `Mã SP: ${selectedProduct.productId}`
+                      : `Sub_ID: fashion-${selectedProduct.key.slice(-1)}`
+                  }
                 </Text>
-                <Tag color="red">Shopee Mall</Tag>
+                <Tag color="red">{selectedProduct.shopName || selectedProduct.platform}</Tag>
               </div>
               <div className="media-product-summary-actions">
                 <Button icon={<LinkOutlined />} onClick={() => message.info('Đang lấy link sản phẩm')}>
@@ -416,8 +473,16 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
               </div>
               <nav className="media-template-status-filters" aria-label="Trạng thái mẫu render">
                 {([
-                  ['all', 'Tất cả (24)'],
-                  ['pending', 'Chưa đăng (17)'],
+                  ['all', `Tất cả (${renderTemplates.length + productRenderTemplates.length})`],
+                  [
+                    'pending',
+                    `Chưa đăng (${
+                      renderTemplates.filter(
+                        (template) =>
+                          template.statusType === 'pending' && template.status !== 'Cần xử lý',
+                      ).length + productRenderTemplates.length
+                    })`,
+                  ],
                   ['posted', 'Đã đăng (6)'],
                   ['needs-action', 'Cần xử lý (1)'],
                 ] as const).map(([key, label]) => (
@@ -440,11 +505,17 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
                     onClick={() => setSelectedTemplateKey(template.key)}
                   >
                     <span className="media-render-art" style={{ backgroundColor: template.color }}>
-                      <span className="media-render-badge" style={{ backgroundColor: template.accent }}>
-                        {template.badge}
-                      </span>
-                      <span className="media-render-sun" />
-                      <span className="media-render-strip" style={{ backgroundColor: template.accent }} />
+                      {template.image ? (
+                        <img className="media-render-output" src={template.image} alt={template.name} />
+                      ) : (
+                        <>
+                          <span className="media-render-badge" style={{ backgroundColor: template.accent }}>
+                            {template.badge}
+                          </span>
+                          <span className="media-render-sun" />
+                          <span className="media-render-strip" style={{ backgroundColor: template.accent }} />
+                        </>
+                      )}
                     </span>
                     <span className="media-render-info">
                       <strong>{template.name}</strong>
@@ -467,11 +538,21 @@ export function MediaOriginalsTab({ products }: MediaOriginalsTabProps) {
         {selectedProduct && selectedTemplate && (
           <aside className="media-render-detail">
             <div className="media-render-detail-art" style={{ backgroundColor: selectedTemplate.color }}>
-              <span className="media-render-badge" style={{ backgroundColor: selectedTemplate.accent }}>
-                {selectedTemplate.badge}
-              </span>
-              <span className="media-render-sun" />
-              <span className="media-render-strip" style={{ backgroundColor: selectedTemplate.accent }} />
+              {selectedTemplate.image ? (
+                <img
+                  className="media-render-output"
+                  src={selectedTemplate.image}
+                  alt={selectedTemplate.name}
+                />
+              ) : (
+                <>
+                  <span className="media-render-badge" style={{ backgroundColor: selectedTemplate.accent }}>
+                    {selectedTemplate.badge}
+                  </span>
+                  <span className="media-render-sun" />
+                  <span className="media-render-strip" style={{ backgroundColor: selectedTemplate.accent }} />
+                </>
+              )}
             </div>
             <strong>{selectedTemplate.name} · {selectedTemplate.subtitle || 'mẫu chuẩn'}</strong>
             <Text>{selectedTemplate.status} · Dùng: {selectedTemplate.uses} lần</Text>

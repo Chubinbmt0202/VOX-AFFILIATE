@@ -38,6 +38,7 @@ import {
   type ShopeeProductInput,
   type ShopeeProductRecord,
 } from '../services/shopeeProductsApi'
+import type { RenderProductPrefill } from '../types/renderProduct'
 
 const { Text, Title } = Typography
 
@@ -52,6 +53,7 @@ interface LinkEntry {
   category: string
   subIds: SubIdValues
   imageUrl?: string
+  images?: string[]
   shopName?: string
   productUrl: string
   shortUrl: string
@@ -323,6 +325,7 @@ function toLinkEntry(product: ShopeeProductRecord, index: number): LinkEntry {
     category: 'Shopee',
     subIds,
     imageUrl: product.imageUrl,
+    images: product.images,
     shopName: product.shopName,
     productUrl,
     shortUrl: product.affiliateShortUrl,
@@ -357,7 +360,11 @@ const emptyDraft: LinkDraft = {
   subIds: '',
 }
 
-export function LinkSubIdPage() {
+interface LinkSubIdPageProps {
+  onRenderProduct: (product: RenderProductPrefill) => void
+}
+
+export function LinkSubIdPage({ onRenderProduct }: LinkSubIdPageProps) {
   const { message, modal } = AntdApp.useApp()
   const [entries, setEntries] = useState<LinkEntry[]>([])
   const [filter, setFilter] = useState<LinkFilter>('all')
@@ -383,6 +390,21 @@ export function LinkSubIdPage() {
   const [subIdOptions, setSubIdOptions] = useState<SubIdOptionGroups>(initialSubIdOptions)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmittingProduct, setIsSubmittingProduct] = useState(false)
+
+  const sendToRender = (entry: LinkEntry) =>
+    onRenderProduct({
+      name: entry.product,
+      productId: entry.productId,
+      url: entry.productUrl,
+      imageUrl: entry.imageUrl,
+      images: [...new Set([entry.imageUrl, ...(entry.images ?? [])].filter(
+        (image): image is string => Boolean(image),
+      ))],
+      price: entry.price,
+      commissionRate: entry.commission,
+      commissionAmount: entry.commissionAmount,
+      shopName: entry.shopName,
+    })
 
   useEffect(() => {
     let isCurrentRequest = true
@@ -790,8 +812,12 @@ export function LinkSubIdPage() {
       render: (_, entry) => (
         <div className="link-subid-cell">
           {entry.subIds.map((subId, index) => (
-            <Text key={`${entry.key}-sub-${index}`} className="link-subid-line">
-              <span>subId{index + 1} · {subIdDefinitions[index].label}</span>
+            <Text
+              key={`${entry.key}-sub-${index}`}
+              className="link-subid-line"
+              title={`subId${index + 1} · ${subIdDefinitions[index].label}: ${subId || '—'}`}
+            >
+              <span>subId{index + 1}</span>
               <b>{subId || '—'}</b>
             </Text>
           ))}
@@ -882,7 +908,10 @@ export function LinkSubIdPage() {
             icon={<EyeOutlined />}
             onClick={() => setDetailEntry(entry)}
           />
-          <Button size="small" onClick={() => message.info(`Đang tạo Render AI cho ${entry.product}`)}>
+          <Button
+            size="small"
+            onClick={() => sendToRender(entry)}
+          >
             Render AI
           </Button>
           <Button
@@ -1450,6 +1479,7 @@ export function LinkSubIdPage() {
         <LinkDetailDrawer
           key={detailEntry.key}
           entry={detailEntry}
+          onRenderProduct={() => sendToRender(detailEntry)}
           onClose={() => setDetailEntry(null)}
           onCopy={(value) => void copyText(value, 'Đã sao chép link rút gọn')}
           onToggleStatus={() => {
@@ -1484,6 +1514,7 @@ export function LinkSubIdPage() {
 
 interface LinkDetailDrawerProps {
   entry: LinkEntry
+  onRenderProduct: () => void
   onClose: () => void
   onCopy: (value: string) => void
   onToggleStatus: () => void
@@ -1493,6 +1524,7 @@ const hourlyClicks = [5, 3, 3, 3, 4, 7, 12, 17, 18, 15, 13, 17, 21, 18, 14, 17, 
 
 function LinkDetailDrawer({
   entry,
+  onRenderProduct,
   onClose,
   onCopy,
   onToggleStatus,
@@ -1557,7 +1589,7 @@ function LinkDetailDrawer({
           <Button type="primary" onClick={() => message.success('Đã lưu quy tắc Sub_ID')}>
             Lưu quy tắc
           </Button>
-          <Button icon={<RobotOutlined />} onClick={() => message.info(`Đang đưa ${entry.product} vào hàng đợi Render AI`)}>
+          <Button icon={<RobotOutlined />} onClick={onRenderProduct}>
             Đẩy sang Render AI
           </Button>
           <Button onClick={onToggleStatus}>

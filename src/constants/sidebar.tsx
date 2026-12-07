@@ -74,6 +74,11 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
         icon: <CalendarOutlined />,
         label: 'Phân tích bài đăng',
       },
+      {
+        key: 'manual-posts',
+        icon: <CalendarOutlined />,
+        label: 'Quản lý bài đăng thủ công',
+      },
     ],
   },
   {
