@@ -1,17 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Grid, Layout } from 'antd'
-import { DEFAULT_SIDEBAR_KEY } from '../../constants/sidebar'
+import { DEFAULT_SIDEBAR_KEY, getSidebarItemMeta } from '../../constants/sidebar'
 import { ShopeeApiSettingsPage } from '../../pages/ShopeeApiSettingsPage'
-import { DealHuntingPage } from '../../pages/DealHuntingPage'
-import { LinkSubIdPage } from '../../pages/LinkSubIdPage'
-import { MediaLibraryPage } from '../../pages/MediaLibraryPage'
-import { RenderProductPage } from '../../pages/RenderProductPage'
 import { PublisherPage } from '../../pages/PublisherPage'
 import { PostAnalystPage } from '../../pages/PostAnalystPage'
-import { ManualPostsPage } from '../../pages/ManualPostsPage'
 import { DashboardPage } from '../../pages/DashboardPage'
-import type { RenderProductPrefill } from '../../types/renderProduct'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
 import { Sidebar } from './Sidebar'
@@ -30,24 +24,24 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
 
   const getKeyFromLocation = () => {
     const pathKey = window.location.pathname.replace(/^\/|\/$/g, '')
-    return pathKey || DEFAULT_SIDEBAR_KEY
+    return getSidebarItemMeta(pathKey) ? pathKey : DEFAULT_SIDEBAR_KEY
   }
 
   const [selectedKey, setSelectedKey] = useState(getKeyFromLocation)
   const [collapsed, setCollapsed] = useState(false)
   const [searchValue, setSearchValue] = useState('')
-  const [renderProduct, setRenderProduct] = useState<RenderProductPrefill | null>(null)
 
   useEffect(() => {
-    if (!window.location.pathname.replace(/^\/|\/$/g, '')) {
+    const pathKey = window.location.pathname.replace(/^\/|\/$/g, '')
+    if (!getSidebarItemMeta(pathKey)) {
       window.history.replaceState(null, '', `/${DEFAULT_SIDEBAR_KEY}`)
     }
 
     const handlePopState = () => {
       const nextKey = getKeyFromLocation()
       setSelectedKey(nextKey)
-      if (nextKey !== 'ai-batch-render') {
-        setRenderProduct(null)
+      if (window.location.pathname !== `/${nextKey}`) {
+        window.history.replaceState(null, '', `/${nextKey}`)
       }
     }
 
@@ -57,9 +51,6 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
 
   const handleSelect = (key: string) => {
     setSelectedKey(key)
-    if (key !== 'ai-batch-render') {
-      setRenderProduct(null)
-    }
     if (window.location.pathname !== `/${key}`) {
       window.history.pushState(null, '', `/${key}`)
     }
@@ -98,19 +89,6 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
               <DashboardPage />
             ) : selectedKey === 'shopee-api-settings' ? (
               <ShopeeApiSettingsPage />
-            ) : selectedKey === 'deal-hunting' ? (
-              <DealHuntingPage />
-            ) : selectedKey === 'link-subid' ? (
-              <LinkSubIdPage
-                onRenderProduct={(product) => {
-                  setRenderProduct(product)
-                  handleSelect('ai-batch-render')
-                }}
-              />
-            ) : selectedKey === 'media-library' ? (
-              <MediaLibraryPage />
-            ) : selectedKey === 'ai-batch-render' ? (
-              <RenderProductPage initialProduct={renderProduct} />
             ) : selectedKey === 'auto-schedule' ? (
               <PublisherPage
                 onLogout={onLogout}
@@ -118,8 +96,6 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
               />
             ) : selectedKey === 'post-analyst' ? (
               <PostAnalystPage />
-            ) : selectedKey === 'manual-posts' ? (
-              <ManualPostsPage />
             ) : (
               children
             )}

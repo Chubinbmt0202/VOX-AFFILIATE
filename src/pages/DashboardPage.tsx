@@ -4,13 +4,11 @@ import {
   Avatar,
   Button,
   Segmented,
-  Switch,
   Tag,
   Typography,
 } from 'antd'
 import {
   ArrowDownOutlined,
-  ArrowRightOutlined,
   ArrowUpOutlined,
   BarChartOutlined,
   BulbOutlined,
@@ -19,7 +17,6 @@ import {
   CopyOutlined,
   DownloadOutlined,
   FireOutlined,
-  SettingOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import './DashboardPage.css'
@@ -104,11 +101,6 @@ export function DashboardPage() {
     anchor.click()
     URL.revokeObjectURL(objectUrl)
     message.success('Đã xuất báo cáo CSV')
-  }
-
-  const goTo = (path: string) => {
-    window.history.pushState(null, '', path)
-    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   return (
@@ -226,7 +218,6 @@ export function DashboardPage() {
               <h2><FireOutlined /> Top 5 Sản Phẩm Nổ Đơn Đột Biến</h2>
               <p>Được phân phối qua hệ thống bot seeding và Shopee Video</p>
             </div>
-            <Button type="link" onClick={() => goTo('/deal-hunting')}>Xem tất cả 450 deal <ArrowRightOutlined /></Button>
           </div>
           <div className="dashboard-product-table">
             <div className="dashboard-product-head">
@@ -275,7 +266,6 @@ export function DashboardPage() {
           </div>
           <div className="dashboard-subid-footer">
             <Text type="secondary">Đang chạy 254 Sub_IDs tự động</Text>
-            <Button icon={<SettingOutlined />} onClick={() => goTo('/link-subid')}>Cấu hình Proxy &amp; Tracking</Button>
           </div>
         </article>
       </section>

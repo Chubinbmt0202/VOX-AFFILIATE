@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   App as AntdApp,
   Avatar,
@@ -13,6 +13,7 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -29,32 +30,49 @@ import {
   SearchOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
-import jacketImage from '../assets/media-template-jacket.png'
-import hangerImage from '../assets/media-template-hanger.png'
-import walkingImage from '../assets/media-template-walking.png'
-import standingImage from '../assets/media-template-standing.png'
 import { THREADS_MAX_TEXT_LENGTH } from '../services/threadsApi'
+import {
+  createManualPost,
+  deleteManualPost,
+  getManualPost,
+  fetchManualPostImage,
+  listManualPosts,
+  manualPostImageRequiresAuth,
+  resolveManualPostImageUrl,
+  updateManualPost,
+  uploadManualPostImage,
+} from '../services/manualPostsApi'
+import type {
+  ManualPostChannel as ApiPostChannel,
+  ManualPostInput,
+  ManualPostResponse,
+  ManualPostStatus as ApiPostStatus,
+  ManualPostsQuery,
+} from '../services/manualPostsApi'
 import './ManualPostsPage.css'
 
 const { Text, Title } = Typography
 const { TextArea } = Input
-const STORAGE_KEY = 'vox-manual-posts-v1'
 
 type PostStatus = 'Đã đăng' | 'Lên lịch' | 'Bản nháp'
 type PostChannel = 'Outfit Nam' | 'Outfit Nữ' | 'Setup Bàn Làm Việc'
+type ListFilter = 'Tất cả' | PostChannel
 
 interface ManualPostProduct {
   id: string
   name: string
   image: string
-  price: number
+  price: number | null
   link: string
-  commissionRate?: number
+  commissionRate: number | null
+  estimatedCommission: number | null
 }
 
 interface ManualPost {
   id: string
+  postCode: string
   date: string
+  time: string
   channel: PostChannel
   status: PostStatus
   title: string
@@ -63,124 +81,79 @@ interface ManualPost {
   threadsLink: string
   note: string
   products: ManualPostProduct[]
+  estimatedCommissionTotal: number | null
 }
 
 type PageView = { mode: 'list' } | { mode: 'edit'; postId: string | null }
-type ListFilter = 'Tất cả' | PostChannel
 
 const channels: PostChannel[] = ['Outfit Nam', 'Outfit Nữ', 'Setup Bàn Làm Việc']
 const statuses: PostStatus[] = ['Đã đăng', 'Lên lịch', 'Bản nháp']
-const channelPrefixes: Record<PostChannel, string> = {
-  'Outfit Nam': 'OM',
-  'Outfit Nữ': 'ON',
-  'Setup Bàn Làm Việc': 'SB',
+
+const channelToApi: Record<PostChannel, ApiPostChannel> = {
+  'Outfit Nam': 'OUTFIT_MALE',
+  'Outfit Nữ': 'OUTFIT_FEMALE',
+  'Setup Bàn Làm Việc': 'DESK_SETUP',
+}
+const channelFromApi: Record<ApiPostChannel, PostChannel> = {
+  OUTFIT_MALE: 'Outfit Nam',
+  OUTFIT_FEMALE: 'Outfit Nữ',
+  DESK_SETUP: 'Setup Bàn Làm Việc',
+}
+const statusToApi: Record<PostStatus, ApiPostStatus> = {
+  'Bản nháp': 'DRAFT',
+  'Lên lịch': 'SCHEDULED',
+  'Đã đăng': 'PUBLISHED',
+}
+const statusFromApi: Record<ApiPostStatus, PostStatus> = {
+  DRAFT: 'Bản nháp',
+  SCHEDULED: 'Lên lịch',
+  PUBLISHED: 'Đã đăng',
 }
 
-const seedPosts: ManualPost[] = [
-  {
-    id: 'OM-042', date: '2026-07-12', channel: 'Outfit Nam', status: 'Đã đăng',
-    title: 'Phối sơ mi linen trắng + quần tây ống suông đi cafe cuối tuần',
-    caption: 'Cuối tuần đi cafe nhẹ nhàng với combo sơ mi linen thoáng mát và quần tây ống suông đứng form. Mặc cả ngày không bị nhăn nhiều mà lên hình vẫn rất gọn.\n\nLink cả set 4 món mình để ở comment bên dưới nha 👇\n#outfitnam #minimalist #menswear',
-    collectionLink: 'https://shopee.ee/4Kx9p2a', threadsLink: 'https://threads.net/@outfitnam.daily/post/om042',
-    note: '', products: [
-      { id: 'p1', name: 'Áo sơ mi linen trắng tay dài', image: hangerImage, price: 320000, link: 'shope.ee/item-1a' },
-      { id: 'p2', name: 'Quần tây ống suông xếp ly', image: standingImage, price: 450000, link: 'shope.ee/item-2b' },
-      { id: 'p3', name: 'Giày Loafer da lộn màu nâu', image: walkingImage, price: 680000, link: 'shope.ee/item-3c' },
-      { id: 'p4', name: 'Túi tote vải canvas đáy phẳng', image: jacketImage, price: 195000, link: 'shope.ee/item-4d' },
-    ],
-  },
-  {
-    id: 'SB-024', date: '2026-07-12', channel: 'Setup Bàn Làm Việc', status: 'Lên lịch',
-    title: 'Góc làm việc tối giản 1m4 với đèn màn hình và arm kép bàn',
-    caption: 'Desk Tour: Bàn 1m4, Arm đôi, Đèn LED, Bàn phím cơ',
-    collectionLink: 'https://shope.ee/desk-setup', threadsLink: '', note: '',
-    products: [{ id: 'p5', name: 'Đèn màn hình LED', image: standingImage, price: 399000, link: 'shope.ee/item-5e' }],
-  },
-  {
-    id: 'ON-039', date: '2026-07-06', channel: 'Outfit Nữ', status: 'Đã đăng',
-    title: 'Set cardigan len mỏng + chân váy chữ A đi học và đi làm',
-    caption: 'Hàn Quốc · Cardigan, Chân váy, Giày Mary Jane',
-    collectionLink: 'https://shope.ee/women-set', threadsLink: 'https://threads.net/@outfitnam.daily/post/on039', note: '',
-    products: [{ id: 'p6', name: 'Cardigan len mỏng', image: jacketImage, price: 289000, link: 'shope.ee/item-6f' }],
-  },
-  {
-    id: 'OM-041', date: '2026-07-06', channel: 'Outfit Nam', status: 'Đã đăng',
-    title: 'All-black streetwear: áo hoodie zip boxy + quần cargo túi hộp',
-    caption: 'Streetwear · Hoodie zip, Cargo pants, Sneaker',
-    collectionLink: 'https://shope.ee/black-fit', threadsLink: '', note: '',
-    products: [{ id: 'p7', name: 'Áo hoodie zip boxy', image: jacketImage, price: 399000, link: 'shope.ee/item-7g' }],
-  },
-  {
-    id: 'SB-023', date: '2026-07-05', channel: 'Setup Bàn Làm Việc', status: 'Đã đăng',
-    title: 'Combo giá đỡ gọn gàng dưới gầm bàn dưới 500k cho sinh viên',
-    caption: 'Cable Management · Khay đi dây, Ổ cắm, Dây rút',
-    collectionLink: 'https://shope.ee/desk-cable', threadsLink: '', note: '',
-    products: [{ id: 'p8', name: 'Khay đi dây gầm bàn', image: standingImage, price: 250000, link: 'shope.ee/item-8h' }],
-  },
-  {
-    id: 'ON-038', date: '2026-07-04', channel: 'Outfit Nữ', status: 'Đã đăng',
-    title: 'Váy hoa nhí vintage phối blazer dáng rộng đi dạo phố',
-    caption: 'Vintage · Váy midi, Blazer, Túi kẹp nách, Bốt cổ thấp',
-    collectionLink: 'https://shope.ee/vintage-fit', threadsLink: '', note: '',
-    products: [{ id: 'p9', name: 'Váy hoa nhí vintage', image: hangerImage, price: 359000, link: 'shope.ee/item-9i' }],
-  },
-  {
-    id: 'OM-040', date: '2026-07-03', channel: 'Outfit Nam', status: 'Đã đăng',
-    title: 'Smart casual đi văn phòng: áo polo dệt kim + quần chino be',
-    caption: 'Smart Casual · Polo knit, Chino, Thắt lưng da, Đồng hồ',
-    collectionLink: 'https://shope.ee/smart-casual', threadsLink: '', note: '',
-    products: [{ id: 'p10', name: 'Áo polo dệt kim', image: walkingImage, price: 299000, link: 'shope.ee/item-10j' }],
-  },
-  {
-    id: 'SB-022', date: '2026-07-03', channel: 'Setup Bàn Làm Việc', status: 'Bản nháp',
-    title: 'Nâng cấp góc code ban đêm: keycap PBT, pad chuột len và kê tay gỗ',
-    caption: 'Mechanical · Keycap, Deskmat len, Kê tay gỗ',
-    collectionLink: '', threadsLink: '', note: '',
-    products: [{ id: 'p11', name: 'Keycap PBT', image: standingImage, price: 220000, link: '' }],
-  },
-]
-
-function isPost(value: unknown): value is ManualPost {
-  if (!value || typeof value !== 'object') return false
-  const post = value as Partial<ManualPost>
-  return typeof post.id === 'string'
-    && typeof post.date === 'string'
-    && channels.includes(post.channel as PostChannel)
-    && statuses.includes(post.status as PostStatus)
-    && typeof post.title === 'string'
-    && typeof post.caption === 'string'
-    && typeof post.collectionLink === 'string'
-    && typeof post.threadsLink === 'string'
-    && typeof post.note === 'string'
-    && Array.isArray(post.products)
-    && post.products.every((product) => product && typeof product.id === 'string'
-      && typeof product.name === 'string' && typeof product.image === 'string'
-      && typeof product.price === 'number' && typeof product.link === 'string')
+function fromApiPost(post: ManualPostResponse): ManualPost {
+  return {
+    id: post.id,
+    postCode: post.postCode,
+    date: post.postDate ?? '',
+    time: post.postTime ?? '',
+    channel: channelFromApi[post.channel],
+    status: statusFromApi[post.status],
+    title: post.title ?? '',
+    caption: post.caption ?? '',
+    collectionLink: post.collectionLink ?? '',
+    threadsLink: post.threadsLink ?? '',
+    note: post.scheduleNote ?? '',
+    estimatedCommissionTotal: post.estimatedCommissionTotal,
+    products: post.products.map((product) => ({
+      id: product.id,
+      name: product.name ?? '',
+      image: product.imageUrl ? resolveManualPostImageUrl(product.imageUrl) : '',
+      price: product.price,
+      link: product.shopeeLink ?? '',
+      commissionRate: product.commissionRate,
+      estimatedCommission: product.estimatedCommission,
+    })),
+  }
 }
 
-function loadPosts(): { posts: ManualPost[]; error: string | null } {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (stored === null) return { posts: seedPosts, error: null }
-    const parsed: unknown = JSON.parse(stored)
-    if (!Array.isArray(parsed) || !parsed.every(isPost)) {
-      return { posts: seedPosts, error: 'Dữ liệu bài đăng đã lưu không đúng định dạng. Đang hiển thị danh sách mẫu.' }
-    }
-    return {
-      posts: parsed.map((post) => ({
-        ...post,
-        products: post.products.map((product) => ({
-          ...product,
-          commissionRate: product.commissionRate ?? 0,
-        })),
-      })),
-      error: null,
-    }
-  } catch (error) {
-    return {
-      posts: seedPosts,
-      error: error instanceof Error ? `Không thể đọc bài đăng đã lưu: ${error.message}` : 'Không thể đọc bài đăng đã lưu.',
-    }
+function toApiInput(post: ManualPost, status: PostStatus): ManualPostInput {
+  return {
+    channel: channelToApi[post.channel],
+    postDate: post.date || null,
+    postTime: post.time || null,
+    status: statusToApi[status],
+    title: post.title.trim() || null,
+    caption: post.caption || null,
+    collectionLink: post.collectionLink.trim() || null,
+    threadsLink: post.threadsLink.trim() || null,
+    scheduleNote: post.note.trim() || null,
+    products: post.products.map((product) => ({
+      name: product.name.trim() || null,
+      imageUrl: product.image || null,
+      price: product.price,
+      shopeeLink: product.link.trim() || null,
+      commissionRate: product.commissionRate,
+    })),
   }
 }
 
@@ -190,70 +163,84 @@ function todayString() {
 }
 
 function formatDate(value: string) {
+  if (!value) return '—'
   const date = new Date(`${value}T00:00:00`)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('vi-VN')
 }
 
-function formatCurrency(value: number) {
-  return `${Math.round(value).toLocaleString('vi-VN')}đ`
+function formatCurrency(value: number | null) {
+  return value === null ? '—' : `${Math.round(value).toLocaleString('vi-VN')}đ`
 }
 
 function getEstimatedCommission(product: ManualPostProduct) {
-  return (product.price * (product.commissionRate ?? 0)) / 100
+  if (product.price === null || product.commissionRate === null) return null
+  return Math.floor((product.price * product.commissionRate) / 100 + 0.5)
 }
 
-function readProductImage(file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    return Promise.reject(new Error('Vui lòng chọn tệp hình ảnh hợp lệ.'))
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    return Promise.reject(new Error('Ảnh tải lên không được vượt quá 10 MB.'))
-  }
+function ManualPostImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string
+  alt: string
+  className?: string
+}) {
+  const [imageState, setImageState] = useState<{
+    src: string
+    objectUrl: string
+    error: string
+  } | null>(null)
+  const resolvedSrc = resolveManualPostImageUrl(src)
+  const requiresAuth = manualPostImageRequiresAuth(resolvedSrc)
+  const currentState = imageState?.src === src ? imageState : null
+  const displaySrc = requiresAuth ? currentState?.objectUrl ?? '' : resolvedSrc
+  const error = currentState?.error ?? ''
 
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh đã chọn.'))
-    reader.onload = () => {
-      const image = new Image()
-      image.onerror = () => reject(new Error('Tệp ảnh không thể hiển thị.'))
-      image.onload = () => {
-        const maxDimension = 800
-        const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-        const context = canvas.getContext('2d')
-        if (!context) {
-          reject(new Error('Trình duyệt không thể xử lý ảnh này.'))
-          return
+  useEffect(() => {
+    if (!requiresAuth || !src) return
+    const controller = new AbortController()
+    let objectUrl: string | null = null
+    void fetchManualPostImage(resolvedSrc, controller.signal)
+      .then((imageBlob) => {
+        if (controller.signal.aborted) return
+        objectUrl = URL.createObjectURL(imageBlob)
+        setImageState({ src, objectUrl, error: '' })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setImageState({ src, objectUrl: resolvedSrc, error: '' })
         }
-        context.fillStyle = '#ffffff'
-        context.fillRect(0, 0, canvas.width, canvas.height)
-        context.drawImage(image, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.82))
-      }
-      image.src = String(reader.result)
+      })
+
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-    reader.readAsDataURL(file)
-  })
-}
+  }, [requiresAuth, resolvedSrc, src])
 
-function emptyPost(id: string): ManualPost {
-  return {
-    id, date: todayString(), channel: 'Outfit Nam', status: 'Bản nháp',
-    title: '', caption: '', collectionLink: '', threadsLink: '', note: '',
-    products: [{ id: crypto.randomUUID(), name: '', image: '', price: 250000, link: '', commissionRate: 0 }],
-  }
-}
-
-function getNextPostId(channel: PostChannel, posts: ManualPost[]) {
-  const prefix = channelPrefixes[channel]
-  const pattern = new RegExp(`^${prefix}-(\\d+)$`)
-  const highestNumber = posts.reduce((highest, post) => {
-    const match = post.id.match(pattern)
-    return match ? Math.max(highest, Number(match[1])) : highest
-  }, 0)
-  return `${prefix}-${String(highestNumber + 1).padStart(3, '0')}`
+  return (
+    <span className={`manual-image-frame ${className ?? ''}`}>
+      {displaySrc && !error ? (
+        <img
+          src={displaySrc}
+          alt={alt}
+          onError={() => setImageState({
+            src,
+            objectUrl: '',
+            error: 'Không thể hiển thị ảnh từ đường dẫn máy chủ.',
+          })}
+        />
+      ) : (
+        <span
+          className={`manual-image-state ${error ? 'is-error' : ''}`}
+          title={error || 'Đang tải ảnh...'}
+        >
+          {error ? 'Ảnh lỗi' : 'Đang tải'}
+        </span>
+      )}
+    </span>
+  )
 }
 
 function statusColor(status: PostStatus) {
@@ -268,11 +255,64 @@ function channelColor(channel: PostChannel) {
   return 'cyan'
 }
 
+function emptyPost(): ManualPost {
+  return {
+    id: '',
+    postCode: '',
+    date: todayString(),
+    time: '',
+    channel: 'Outfit Nam',
+    status: 'Bản nháp',
+    title: '',
+    caption: '',
+    collectionLink: '',
+    threadsLink: '',
+    note: '',
+    products: [{
+      id: crypto.randomUUID(),
+      name: '',
+      image: '',
+      price: null,
+      link: '',
+      commissionRate: null,
+      estimatedCommission: null,
+    }],
+    estimatedCommissionTotal: null,
+  }
+}
+
+function buildQuery(
+  filter: ListFilter,
+  statusFilter: PostStatus | 'all',
+  search: string,
+  page: number,
+  pageSize: number,
+): ManualPostsQuery {
+  return {
+    ...(filter === 'Tất cả' ? {} : { channel: channelToApi[filter] }),
+    ...(statusFilter === 'all' ? {} : { status: statusToApi[statusFilter] }),
+    ...(search.trim() ? { search: search.trim() } : {}),
+    page,
+    pageSize,
+  }
+}
+
 function downloadCsv(posts: ManualPost[]) {
-  const quote = (value: string) => `"${value.replace(/"/g, '""')}"`
+  const quote = (value: string | number) => {
+    const text = String(value)
+    return `"${text.replace(/"/g, '""')}"`
+  }
   const rows = [
-    ['Mã bài', 'Ngày đăng', 'Kênh', 'Tiêu đề', 'Số món', 'Trạng thái'],
-    ...posts.map((post) => [post.id, formatDate(post.date), post.channel, post.title, String(post.products.length), post.status]),
+    ['Mã bài', 'Ngày đăng', 'Kênh', 'Tiêu đề', 'Số món', 'Trạng thái', 'Hoa hồng dự kiến'],
+    ...posts.map((post) => [
+      post.postCode,
+      formatDate(post.date),
+      post.channel,
+      post.title,
+      post.products.length,
+      post.status,
+      formatCurrency(post.estimatedCommissionTotal),
+    ]),
   ]
   const csv = `\uFEFF${rows.map((row) => row.map(quote).join(',')).join('\r\n')}`
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -285,58 +325,116 @@ function downloadCsv(posts: ManualPost[]) {
 
 export function ManualPostsPage() {
   const { message } = AntdApp.useApp()
-  const [initialState] = useState(loadPosts)
-  const [posts, setPosts] = useState(initialState.posts)
+  const [posts, setPosts] = useState<ManualPost[]>([])
+  const [channelCounts, setChannelCounts] = useState<Record<ListFilter, number>>({
+    'Tất cả': 0,
+    'Outfit Nam': 0,
+    'Outfit Nữ': 0,
+    'Setup Bàn Làm Việc': 0,
+  })
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [refreshVersion, setRefreshVersion] = useState(0)
   const [view, setView] = useState<PageView>({ mode: 'list' })
   const [draft, setDraft] = useState<ManualPost | null>(null)
   const [filter, setFilter] = useState<ListFilter>('Tất cả')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState<PostStatus | 'all'>('all')
   const [search, setSearch] = useState('')
   const [uploadingProductId, setUploadingProductId] = useState<string | null>(null)
   const [previewImage, setPreviewImage] = useState<{ src: string; title: string } | null>(null)
 
   useEffect(() => {
-    if (initialState.error) message.error(initialState.error)
-  }, [initialState.error, message])
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setIsLoading(true)
+      void listManualPosts(
+        buildQuery(filter, statusFilter, search, page, pageSize),
+        controller.signal,
+      )
+        .then((response) => {
+          setPosts(response.posts.map(fromApiPost))
+          setTotal(response.total)
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            message.error(error instanceof Error ? error.message : 'Không thể tải danh sách bài đăng.')
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsLoading(false)
+        })
+    }, search.trim() ? 250 : 0)
 
-  const persistPosts = (nextPosts: ManualPost[]) => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPosts))
-      setPosts(nextPosts)
-      return true
-    } catch (error) {
-      message.error(error instanceof Error ? `Không thể lưu bài đăng: ${error.message}` : 'Không thể lưu bài đăng.')
-      return false
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
     }
-  }
+  }, [filter, message, page, pageSize, refreshVersion, search, statusFilter])
 
-  const visiblePosts = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase()
-    return posts.filter((post) => (
-      (filter === 'Tất cả' || post.channel === filter)
-      && (statusFilter === 'all' || post.status === statusFilter)
-      && (!query || `${post.id} ${post.title} ${post.collectionLink} ${post.threadsLink}`.toLocaleLowerCase().includes(query))
-    ))
-  }, [filter, posts, search, statusFilter])
+  useEffect(() => {
+    const controller = new AbortController()
+    const channelRequests = channels.map((channel) =>
+      listManualPosts({ channel: channelToApi[channel], page: 1, pageSize: 1 }, controller.signal),
+    )
+    void Promise.all([
+      listManualPosts({ page: 1, pageSize: 1 }, controller.signal),
+      ...channelRequests,
+    ])
+      .then(([all, ...channelResponses]) => {
+        setChannelCounts({
+          'Tất cả': all.total,
+          'Outfit Nam': channelResponses[0].total,
+          'Outfit Nữ': channelResponses[1].total,
+          'Setup Bàn Làm Việc': channelResponses[2].total,
+        })
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          message.error(error instanceof Error ? error.message : 'Không thể tải số lượng bài đăng.')
+        }
+      })
+
+    return () => controller.abort()
+  }, [message, refreshVersion])
 
   const beginCreate = () => {
-    setDraft(emptyPost(getNextPostId('Outfit Nam', posts)))
+    setDraft(emptyPost())
     setView({ mode: 'edit', postId: null })
   }
 
-  const beginEdit = (post: ManualPost) => {
-    setDraft({ ...post, products: post.products.map((product) => ({ ...product })) })
-    setView({ mode: 'edit', postId: post.id })
+  const beginEdit = async (post: ManualPost) => {
+    setIsLoadingDetail(true)
+    try {
+      const response = await getManualPost(post.id)
+      const detail = fromApiPost(response)
+      setDraft({ ...detail, products: detail.products.map((product) => ({ ...product })) })
+      setView({ mode: 'edit', postId: post.id })
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể tải chi tiết bài đăng.')
+    } finally {
+      setIsLoadingDetail(false)
+    }
   }
 
   const updateDraft = <K extends keyof ManualPost>(key: K, value: ManualPost[K]) => {
     setDraft((current) => current ? { ...current, [key]: value } : current)
   }
 
-  const updateProduct = (productId: string, key: keyof ManualPostProduct, value: string | number) => {
+  const updateProduct = (
+    productId: string,
+    key: keyof ManualPostProduct,
+    value: string | number | null,
+  ) => {
     setDraft((current) => current ? {
       ...current,
-      products: current.products.map((product) => product.id === productId ? { ...product, [key]: value } : product),
+      products: current.products.map((product) =>
+        product.id === productId ? { ...product, [key]: value } : product,
+      ),
     } : current)
   }
 
@@ -344,9 +442,9 @@ export function ManualPostsPage() {
     if (!file) return
     setUploadingProductId(productId)
     try {
-      const image = await readProductImage(file)
-      updateProduct(productId, 'image', image)
-      message.success('Đã thêm ảnh sản phẩm.')
+      const response = await uploadManualPostImage(file)
+      updateProduct(productId, 'image', response.imageUrl)
+      message.success('Đã tải ảnh sản phẩm lên.')
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không thể tải ảnh sản phẩm.')
     } finally {
@@ -354,23 +452,35 @@ export function ManualPostsPage() {
     }
   }
 
-  const saveDraft = (status?: PostStatus) => {
-    if (!draft?.title.trim()) {
-      message.warning('Vui lòng nhập tiêu đề bài đăng.')
-      return false
+  const savePost = async (requestedStatus?: PostStatus) => {
+    if (!draft) return
+    const status = requestedStatus ?? draft.status
+    const payload = toApiInput(draft, status)
+    setIsSaving(true)
+    try {
+      const response = view.mode === 'edit' && view.postId
+        ? await updateManualPost(view.postId, payload)
+        : await createManualPost(payload)
+      setDraft(fromApiPost(response))
+      setView({ mode: 'list' })
+      setPage(1)
+      setRefreshVersion((current) => current + 1)
+      message.success(view.mode === 'edit' && view.postId ? 'Đã cập nhật bài đăng.' : 'Đã tạo bài đăng.')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể lưu bài đăng.')
+    } finally {
+      setIsSaving(false)
     }
-    const saved = {
-      ...draft,
-      status: status ?? (view.mode === 'edit' && view.postId ? draft.status : 'Bản nháp'),
+  }
+
+  const removePost = async (post: ManualPost) => {
+    try {
+      await deleteManualPost(post.id)
+      setRefreshVersion((current) => current + 1)
+      message.success('Đã xóa bài đăng.')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể xóa bài đăng.')
     }
-    const nextPosts = view.mode === 'edit' && view.postId
-      ? posts.map((post) => post.id === view.postId ? saved : post)
-      : [saved, ...posts]
-    if (!persistPosts(nextPosts)) return false
-    setDraft(saved)
-    setView({ mode: 'list' })
-    message.success(status === 'Bản nháp' ? 'Đã lưu bản nháp.' : 'Đã cập nhật bài đăng.')
-    return true
   }
 
   const copyText = async (value: string) => {
@@ -386,30 +496,113 @@ export function ManualPostsPage() {
     }
   }
 
+  const exportPosts = async () => {
+    setIsExporting(true)
+    try {
+      let exportPage = 1
+      let totalPages = 1
+      const allPosts: ManualPost[] = []
+      do {
+        const response = await listManualPosts(
+          buildQuery(filter, statusFilter, search, exportPage, 100),
+        )
+        allPosts.push(...response.posts.map(fromApiPost))
+        totalPages = response.totalPages
+        exportPage += 1
+      } while (exportPage <= totalPages)
+      downloadCsv(allPosts)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể xuất danh sách bài đăng.')
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   const columns: ColumnsType<ManualPost> = [
-    { title: 'Mã bài', dataIndex: 'id', width: 90, render: (id: string) => <Text code>{id}</Text> },
-    { title: 'Ngày đăng', dataIndex: 'date', width: 112, sorter: (a, b) => a.date.localeCompare(b.date), render: formatDate },
-    { title: 'Kênh nào', dataIndex: 'channel', width: 154, render: (channel: PostChannel) => <Tag color={channelColor(channel)}>{channel}</Tag> },
     {
-      title: 'Tiêu đề', dataIndex: 'title',
-      render: (title: string, post) => (
-        <button className="manual-post-title" onClick={() => beginEdit(post)} type="button">
-          <Text strong>{title}</Text>
-          <Text className="manual-post-subtitle">{post.caption.split('\n')[0] || 'Chưa có nội dung'}</Text>
-        </button>
+      title: 'Mã bài',
+      dataIndex: 'postCode',
+      width: 80,
+      responsive: ['sm'],
+      render: (code: string) => (
+        <Tooltip title={code}>
+          <Text code className="manual-post-code">{code}</Text>
+        </Tooltip>
       ),
     },
-    { title: 'Số món', dataIndex: 'products', width: 78, align: 'center', render: (products: ManualPostProduct[]) => <Tag>{products.length} món</Tag> },
-    { title: 'Trạng thái', dataIndex: 'status', width: 112, render: (status: PostStatus) => <Tag color={statusColor(status)}>{status}</Tag> },
     {
-      title: 'Thao tác', width: 78, align: 'center',
+      title: 'Ngày đăng',
+      dataIndex: 'date',
+      width: 100,
+      sorter: (a, b) => a.date.localeCompare(b.date),
+      render: formatDate,
+    },
+    {
+      title: 'Kênh nào',
+      dataIndex: 'channel',
+      width: 136,
+      responsive: ['md'],
+      render: (channel: PostChannel) => <Tag color={channelColor(channel)}>{channel}</Tag>,
+    },
+    {
+      title: 'Tiêu đề',
+      dataIndex: 'title',
+      render: (title: string, post) => {
+        const caption = post.caption.split('\n')[0] || 'Chưa có nội dung'
+        return (
+          <button className="manual-post-title" onClick={() => void beginEdit(post)} type="button">
+            <Tooltip title={title || 'Chưa có tiêu đề'} placement="topLeft">
+              <Text strong>{title || 'Chưa có tiêu đề'}</Text>
+            </Tooltip>
+            <Tooltip title={post.caption || 'Chưa có nội dung'} placement="topLeft">
+              <Text className="manual-post-subtitle">{caption}</Text>
+            </Tooltip>
+          </button>
+        )
+      },
+    },
+    {
+      title: 'Số món',
+      dataIndex: 'products',
+      width: 72,
+      align: 'center',
+      responsive: ['md'],
+      render: (products: ManualPostProduct[]) => <Tag>{products.length} món</Tag>,
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      width: 100,
+      responsive: ['sm'],
+      render: (status: PostStatus) => <Tag color={statusColor(status)}>{status}</Tag>,
+    },
+    {
+      title: 'Thao tác',
+      width: 68,
+      align: 'center',
       render: (_, post) => (
         <div className="manual-post-actions">
-          <Button aria-label={`Sửa ${post.id}`} icon={<EditOutlined />} type="text" size="small" onClick={() => beginEdit(post)} />
-          <Popconfirm title="Xóa bài đăng này?" okText="Xóa" cancelText="Hủy" onConfirm={() => {
-            if (persistPosts(posts.filter((item) => item.id !== post.id))) message.success('Đã xóa bài đăng.')
-          }}>
-            <Button aria-label={`Xóa ${post.id}`} icon={<DeleteOutlined />} type="text" size="small" danger />
+          <Button
+            aria-label={`Sửa ${post.postCode}`}
+            icon={<EditOutlined />}
+            type="text"
+            size="small"
+            loading={isLoadingDetail}
+            onClick={() => void beginEdit(post)}
+          />
+          <Popconfirm
+            title={`Xóa bài ${post.postCode}?`}
+            okText="Xóa"
+            cancelText="Hủy"
+            onConfirm={() => removePost(post)}
+          >
+            <Button
+              aria-label={`Xóa ${post.postCode}`}
+              icon={<DeleteOutlined />}
+              type="text"
+              size="small"
+              danger
+            />
           </Popconfirm>
         </div>
       ),
@@ -418,41 +611,109 @@ export function ManualPostsPage() {
 
   if (view.mode === 'edit' && draft) {
     const isNew = view.postId === null
+    const estimatedCommissionTotal = draft.products.reduce(
+      (totalAmount, product) => totalAmount + (getEstimatedCommission(product) ?? 0),
+      0,
+    )
     return (
       <div className="manual-post-page">
         <div className="manual-post-editor-header">
           <Space>
             <Button icon={<ArrowLeftOutlined />} onClick={() => setView({ mode: 'list' })}>Danh sách</Button>
-            <Text code>{draft.id}</Text>
+            <Text code>{draft.postCode || 'Mã cấp khi lưu'}</Text>
             <Title level={4}>{isNew ? 'Thêm bài đăng mới' : 'Chi tiết & Chỉnh sửa bài đăng'}</Title>
             <Tag color={statusColor(draft.status)}>{draft.status}</Tag>
           </Space>
           <Space wrap>
             {!isNew && <Button icon={<CopyOutlined />} onClick={() => void copyText(draft.collectionLink)}>Sao chép toàn bộ link</Button>}
-            <Button icon={<SaveOutlined />} onClick={() => saveDraft(isNew ? 'Bản nháp' : undefined)}>{isNew ? 'Lưu nháp' : 'Lưu thay đổi'}</Button>
-            {isNew && <Button type="primary" icon={<PlusOutlined />} onClick={() => saveDraft(draft.status)}>Tạo bài đăng</Button>}
+            <Button
+              icon={<SaveOutlined />}
+              loading={isSaving}
+              onClick={() => void savePost(isNew ? 'Bản nháp' : undefined)}
+            >
+              {isNew ? 'Lưu nháp' : 'Lưu thay đổi'}
+            </Button>
+            {isNew && (
+              <Button type="primary" icon={<PlusOutlined />} loading={isSaving} onClick={() => void savePost(draft.status)}>
+                Tạo bài đăng
+              </Button>
+            )}
           </Space>
         </div>
         <div className="manual-post-editor-grid">
           <div className="manual-post-editor-main">
-            <Card className="manual-post-panel" title="Thông tin chung" extra={<Text type="secondary">Mã bài tự động theo kênh</Text>}>
+            <Card className="manual-post-panel" title="Thông tin chung" extra={<Text type="secondary">Backend tự cấp mã theo kênh khi lưu</Text>}>
               <div className="manual-post-fields">
-                <label>Mã bài<Input value={draft.id} readOnly /></label>
+                <label>Mã bài<Input value={draft.postCode} placeholder="Tự động cấp khi lưu" readOnly /></label>
                 <label>Ngày đăng<Input type="date" value={draft.date} onChange={(event) => updateDraft('date', event.target.value)} /></label>
-                <label>Kênh nào<Select value={draft.channel} options={channels.map((channel) => ({ label: channel, value: channel }))} onChange={(value: PostChannel) => {
-                  updateDraft('channel', value)
-                  updateDraft('id', getNextPostId(value, posts))
-                }} /></label>
-                <label>Trạng thái<Select value={draft.status} options={statuses.map((status) => ({ label: status, value: status }))} onChange={(value: PostStatus) => updateDraft('status', value)} /></label>
+                <label>Giờ đăng<Input type="time" value={draft.time} onChange={(event) => updateDraft('time', event.target.value)} /></label>
+                <label>
+                  Kênh nào
+                  <Select
+                    value={draft.channel}
+                    options={channels.map((channel) => ({ label: channel, value: channel }))}
+                    onChange={(value: PostChannel) => updateDraft('channel', value)}
+                  />
+                </label>
+                <label>
+                  Trạng thái
+                  <Select
+                    value={draft.status}
+                    options={statuses.map((status) => ({ label: status, value: status }))}
+                    onChange={(value: PostStatus) => updateDraft('status', value)}
+                  />
+                </label>
               </div>
-              <label className="manual-post-field-full">Tiêu đề bài đăng<Input value={draft.title} maxLength={180} onChange={(event) => updateDraft('title', event.target.value)} placeholder="Nhập tiêu đề bài đăng..." /></label>
-              <div className="manual-post-caption-label"><span>Nội dung caption trên Threads</span><Text type="secondary">{draft.caption.length} / {THREADS_MAX_TEXT_LENGTH}</Text></div>
-              <TextArea rows={5} value={draft.caption} maxLength={THREADS_MAX_TEXT_LENGTH} onChange={(event) => updateDraft('caption', event.target.value)} placeholder="Nhập nội dung bài viết sẽ đăng lên Threads, kèm hashtag..." />
-              {isNew && <label className="manual-post-field-full">Ghi chú lịch đăng (tùy chọn)<Input value={draft.note} onChange={(event) => updateDraft('note', event.target.value)} placeholder="VD: Đăng khung 20:00 tối thứ 7" /></label>}
+              <label className="manual-post-field-full">
+                Tiêu đề bài đăng
+                <Input value={draft.title} maxLength={180} onChange={(event) => updateDraft('title', event.target.value)} placeholder="Nhập tiêu đề bài đăng..." />
+              </label>
+              <div className="manual-post-caption-label">
+                <span>Nội dung caption trên Threads</span>
+                <Text type="secondary">{draft.caption.length} / {THREADS_MAX_TEXT_LENGTH}</Text>
+              </div>
+              <TextArea
+                rows={5}
+                value={draft.caption}
+                maxLength={THREADS_MAX_TEXT_LENGTH}
+                onChange={(event) => updateDraft('caption', event.target.value)}
+                placeholder="Nhập nội dung bài viết sẽ đăng lên Threads, kèm hashtag..."
+              />
+              <div className="manual-post-fields manual-post-links">
+                <label>Ghi chú lịch đăng<Input value={draft.note} onChange={(event) => updateDraft('note', event.target.value)} placeholder="VD: Đăng khung 20:00 tối thứ 7" /></label>
+              </div>
             </Card>
-            <Card className="manual-post-panel" title={<span>Danh sách món đồ <Tag>{draft.products.length} món</Tag><Tag color="green">Hoa hồng dự kiến: {formatCurrency(draft.products.reduce((total, product) => total + getEstimatedCommission(product), 0))}</Tag></span>} extra={<Button size="small" icon={<PlusOutlined />} onClick={() => updateDraft('products', [...draft.products, { id: crypto.randomUUID(), name: '', image: '', price: 0, link: '', commissionRate: 0 }])}>Thêm món đồ</Button>}>
+            <Card
+              className="manual-post-panel"
+              title={(
+                <span>
+                  Danh sách món đồ <Tag>{draft.products.length} món</Tag>
+                  <Tag color="green">Hoa hồng dự kiến: {formatCurrency(estimatedCommissionTotal)}</Tag>
+                </span>
+              )}
+              extra={(
+                <Button
+                  size="small"
+                  icon={<PlusOutlined />}
+                  onClick={() => updateDraft('products', [...draft.products, {
+                    id: crypto.randomUUID(),
+                    name: '',
+                    image: '',
+                    price: null,
+                    link: '',
+                    commissionRate: null,
+                    estimatedCommission: null,
+                  }])}
+                >
+                  Thêm món đồ
+                </Button>
+              )}
+            >
               <div className="manual-product-table">
-                <div className="manual-product-header"><span>#</span><span>Hình ảnh</span><span>Tên sản phẩm</span><span>Giá tham khảo</span><span>Hoa hồng (%)</span><span>Hoa hồng nhận</span><span>Link Shopee món</span><span>Xóa</span></div>
+                <div className="manual-product-header">
+                  <span>#</span><span>Hình ảnh</span><span>Tên sản phẩm</span><span>Giá tham khảo</span>
+                  <span>Hoa hồng (%)</span><span>Hoa hồng nhận</span><span>Link Shopee món</span><span>Xóa</span>
+                </div>
                 {draft.products.map((product, index) => (
                   <div className="manual-product-row" key={product.id}>
                     <span>{index + 1}</span>
@@ -467,13 +728,13 @@ export function ManualPostsPage() {
                             title: product.name || `Ảnh sản phẩm ${index + 1}`,
                           })}
                         >
-                          <img src={product.image} alt={product.name || 'Sản phẩm'} />
+                          <ManualPostImage src={product.image} alt={product.name || 'Sản phẩm'} className="manual-product-thumbnail" />
                         </button>
                       ) : <span className="manual-product-placeholder">Ảnh</span>}
                       <label className="manual-product-upload">
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/png,image/jpeg,image/gif,image/webp"
                           aria-label={`Tải ảnh cho món ${index + 1}`}
                           onChange={(event) => {
                             void uploadProductImage(product.id, event.target.files?.[0])
@@ -482,20 +743,46 @@ export function ManualPostsPage() {
                         />
                         <Button size="small" icon={<UploadOutlined />} loading={uploadingProductId === product.id}>Tải</Button>
                       </label>
-                      <Select
-                        aria-label="Chọn ảnh sản phẩm"
-                        value={product.image || undefined}
-                        placeholder="Ảnh"
-                        options={[jacketImage, hangerImage, walkingImage, standingImage].map((image, imageIndex) => ({ value: image, label: `Ảnh ${imageIndex + 1}` }))}
-                        onChange={(value: string) => updateProduct(product.id, 'image', value)}
-                      />
                     </div>
-                    <Input aria-label="Tên sản phẩm" value={product.name} placeholder="Nhập tên sản phẩm..." onChange={(event) => updateProduct(product.id, 'name', event.target.value)} />
-                    <InputNumber aria-label="Giá tham khảo" value={product.price} min={0} step={1000} formatter={(value) => `${value ?? ''}đ`} parser={(value) => Number(value?.replace(/[^\d]/g, '') || 0)} onChange={(value) => updateProduct(product.id, 'price', Number(value) || 0)} />
-                    <InputNumber aria-label="Phần trăm hoa hồng" value={product.commissionRate ?? 0} min={0} max={100} step={0.1} precision={2} suffix="%" onChange={(value) => updateProduct(product.id, 'commissionRate', Number(value) || 0)} />
+                    <Input
+                      aria-label="Tên sản phẩm"
+                      value={product.name}
+                      placeholder="Nhập tên sản phẩm..."
+                      onChange={(event) => updateProduct(product.id, 'name', event.target.value)}
+                    />
+                    <InputNumber
+                      aria-label="Giá tham khảo"
+                      value={product.price}
+                      min={0}
+                      step={1000}
+                      formatter={(value) => value === undefined || value === null ? '' : `${value}đ`}
+                      parser={(value) => value ? Number(value.replace(/[^\d.]/g, '')) : 0}
+                      onChange={(value) => updateProduct(product.id, 'price', value)}
+                    />
+                    <InputNumber
+                      aria-label="Phần trăm hoa hồng"
+                      value={product.commissionRate}
+                      min={0}
+                      max={100}
+                      step={0.1}
+                      precision={4}
+                      suffix="%"
+                      onChange={(value) => updateProduct(product.id, 'commissionRate', value)}
+                    />
                     <Text className="manual-product-commission">{formatCurrency(getEstimatedCommission(product))}</Text>
-                    <Input aria-label="Link Shopee món" value={product.link} placeholder="shope.ee/..." onChange={(event) => updateProduct(product.id, 'link', event.target.value)} />
-                    <Button aria-label={`Xóa món ${index + 1}`} type="text" danger icon={<DeleteOutlined />} onClick={() => updateDraft('products', draft.products.filter((item) => item.id !== product.id))} />
+                    <Input
+                      aria-label="Link Shopee món"
+                      value={product.link}
+                      placeholder="https://shope.ee/..."
+                      onChange={(event) => updateProduct(product.id, 'link', event.target.value)}
+                    />
+                    <Button
+                      aria-label={`Xóa món ${index + 1}`}
+                      type="text"
+                      danger
+                      icon={<DeleteOutlined />}
+                      onClick={() => updateDraft('products', draft.products.filter((item) => item.id !== product.id))}
+                    />
                   </div>
                 ))}
               </div>
@@ -508,10 +795,24 @@ export function ManualPostsPage() {
                 <div className="manual-threads-account"><Text strong>outfitnam.daily</Text><CheckOutlined /><Text type="secondary">{formatDate(draft.date)}</Text><span>···</span></div>
                 <div className="manual-threads-caption">{draft.caption || 'Nội dung caption sẽ hiển thị tại đây khi bạn nhập...'}</div>
                 {draft.products.some((product) => product.image) ? (
-                  <div className="manual-preview-images">{draft.products.filter((product) => product.image).slice(0, 4).map((product) => <img src={product.image} alt={product.name} key={product.id} />)}</div>
+                  <div className="manual-preview-images">
+                    {draft.products.filter((product) => product.image).slice(0, 4).map((product) => (
+                      <ManualPostImage src={product.image} alt={product.name} key={product.id} className="manual-preview-image" />
+                    ))}
+                  </div>
                 ) : <div className="manual-preview-empty">Ảnh sản phẩm</div>}
                 <div className="manual-threads-stats">♡ 142 · □ 18 · ⟳ 9 · ➤</div>
-                <div className="manual-threads-reply"><Avatar size={22} className="manual-threads-avatar">ON</Avatar><div><Text strong>outfitnam.daily</Text><Text> · Tác giả</Text><p>Mình tổng hợp link Shopee các set ở đây cho bạn nào cần nhé:</p><Button size="small" icon={<LinkOutlined />} onClick={() => void copyText(draft.collectionLink)}>{draft.collectionLink || 'shope.ee/...'}</Button><Tag>{draft.products.length} món</Tag></div></div>
+                <div className="manual-threads-reply">
+                  <Avatar size={22} className="manual-threads-avatar">ON</Avatar>
+                  <div>
+                    <Text strong>outfitnam.daily</Text><Text> · Tác giả</Text>
+                    <p>Mình tổng hợp link Shopee các set ở đây cho bạn nào cần nhé:</p>
+                    <Button size="small" icon={<LinkOutlined />} onClick={() => void copyText(draft.collectionLink)}>
+                      {draft.collectionLink || 'shope.ee/...'}
+                    </Button>
+                    <Tag>{draft.products.length} món</Tag>
+                  </div>
+                </div>
               </div>
             </div>
           </Card>
@@ -525,7 +826,7 @@ export function ManualPostsPage() {
           width={720}
         >
           {previewImage && (
-            <img className="manual-product-image-preview" src={previewImage.src} alt={previewImage.title} />
+            <ManualPostImage src={previewImage.src} alt={previewImage.title} className="manual-product-image-preview" />
           )}
         </Modal>
       </div>
@@ -537,26 +838,80 @@ export function ManualPostsPage() {
       <div className="manual-post-list-header">
         <div><Title level={3}><span className="manual-post-heading-icon">@</span> Quản lý bài đăng Threads</Title></div>
         <Space wrap>
-          <Button icon={<DownloadOutlined />} onClick={() => downloadCsv(visiblePosts)}>Xuất danh sách</Button>
+          <Button icon={<DownloadOutlined />} loading={isExporting} onClick={() => void exportPosts()}>Xuất danh sách</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={beginCreate}>Thêm bài mới</Button>
         </Space>
       </div>
       <Card className="manual-post-panel manual-post-list-card">
         <div className="manual-post-list-tools">
           <div className="manual-post-filters">
-            {(['Tất cả', ...channels] as ListFilter[]).map((channel) => {
-              const count = channel === 'Tất cả' ? posts.length : posts.filter((post) => post.channel === channel).length
-              return <Button key={channel} size="small" type={filter === channel ? 'primary' : 'default'} ghost={filter === channel} onClick={() => setFilter(channel)}>{channel} <Text type="secondary">{count}</Text></Button>
-            })}
+            {(['Tất cả', ...channels] as ListFilter[]).map((channel) => (
+              <Button
+                key={channel}
+                size="small"
+                type={filter === channel ? 'primary' : 'default'}
+                ghost={filter === channel}
+                onClick={() => {
+                  setPage(1)
+                  setFilter(channel)
+                }}
+              >
+                {channel} <Text type="secondary">{channelCounts[channel]}</Text>
+              </Button>
+            ))}
           </div>
           <Space wrap>
-            <Input className="manual-post-search" prefix={<SearchOutlined />} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã bài, tiêu đề, link..." allowClear />
-            <Select className="manual-post-status-filter" value={statusFilter} onChange={setStatusFilter} options={[{ value: 'all', label: 'Mọi trạng thái' }, ...statuses.map((status) => ({ value: status, label: status }))]} />
+            <Input
+              className="manual-post-search"
+              prefix={<SearchOutlined />}
+              value={search}
+              onChange={(event) => {
+                setPage(1)
+                setSearch(event.target.value)
+              }}
+              placeholder="Tìm mã, tiêu đề, caption, sản phẩm..."
+              allowClear
+            />
+            <Select
+              className="manual-post-status-filter"
+              value={statusFilter}
+              onChange={(value: PostStatus | 'all') => {
+                setPage(1)
+                setStatusFilter(value)
+              }}
+              options={[
+                { value: 'all', label: 'Mọi trạng thái' },
+                ...statuses.map((status) => ({ value: status, label: status })),
+              ]}
+            />
           </Space>
         </div>
-        {visiblePosts.length ? <Table<ManualPost> columns={columns} dataSource={visiblePosts} rowKey="id" size="small" pagination={{ pageSize: 10, showSizeChanger: false, showTotal: (total) => `${total} bài đăng` }} scroll={{ x: 760 }} /> : <Empty description="Không tìm thấy bài đăng phù hợp" />}
+        <Table<ManualPost>
+          className="manual-post-list-table"
+          columns={columns}
+          dataSource={posts}
+          rowKey="id"
+          tableLayout="fixed"
+          size="small"
+          loading={isLoading || isLoadingDetail}
+          locale={{ emptyText: <Empty description="Không tìm thấy bài đăng phù hợp" /> }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50, 100],
+            showTotal: (count) => `${count} bài đăng`,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage)
+              setPageSize(nextPageSize)
+            },
+          }}
+        />
       </Card>
-      <div className="manual-post-list-footnote"><Text type="secondary">{posts.length} bài đăng · Dữ liệu được lưu trên thiết bị này</Text></div>
+      <div className="manual-post-list-footnote">
+        <Text type="secondary">{total} bài đăng · Dữ liệu được đồng bộ với máy chủ</Text>
+      </div>
     </div>
   )
 }

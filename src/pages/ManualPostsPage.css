@@ -46,6 +46,11 @@
   padding: 0;
 }
 
+.manual-post-list-table {
+  width: 100%;
+  min-width: 0;
+}
+
 .manual-post-list-tools {
   display: flex;
   align-items: center;
@@ -81,9 +86,12 @@
 
 .manual-post-title {
   display: flex;
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
+  overflow: hidden;
   padding: 0;
   border: 0;
   background: transparent;
@@ -96,13 +104,24 @@
   color: #1554ca;
 }
 
-.manual-post-subtitle {
-  max-width: 100%;
+.manual-post-title .ant-typography {
+  display: block;
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
-  color: var(--vox-text-muted);
-  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.manual-post-code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.manual-post-subtitle {
+  max-width: 100%;
+  color: var(--vox-text-muted);
+  font-size: 11px;
 }
 
 .manual-post-actions {
@@ -238,10 +257,17 @@
 }
 
 .manual-product-image-preview {
-  display: block;
-  max-width: 100%;
-  max-height: 70vh;
+  display: flex;
+  width: 100%;
+  height: min(70vh, 680px);
   margin: 0 auto;
+  background: #fff;
+  object-fit: contain;
+}
+
+.manual-product-image-preview > img {
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
 }
 
@@ -250,6 +276,44 @@
   place-items: center;
   color: var(--vox-text-muted);
   font-size: 10px;
+}
+
+.manual-image-frame {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #f1f3f5;
+}
+
+.manual-image-frame > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.manual-image-state {
+  color: var(--vox-text-muted);
+  font-size: 9px;
+  text-align: center;
+}
+
+.manual-image-state.is-error {
+  color: #b42318;
+}
+
+.manual-product-thumbnail {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid var(--vox-border);
+  border-radius: 5px;
+}
+
+.manual-product-thumbnail > img {
+  object-fit: cover;
 }
 
 .manual-product-image-cell .ant-select {
@@ -344,6 +408,15 @@
 .manual-preview-images img {
   width: 100%;
   height: 110px;
+  object-fit: cover;
+}
+
+.manual-preview-image {
+  width: 100%;
+  height: 110px;
+}
+
+.manual-preview-image > img {
   object-fit: cover;
 }
 

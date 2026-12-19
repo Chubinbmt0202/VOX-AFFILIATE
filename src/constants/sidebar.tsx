@@ -1,20 +1,12 @@
 import type { ReactNode } from 'react'
 import type { MenuProps } from 'antd'
 import {
-  AimOutlined,
   AppstoreOutlined,
-  BarChartOutlined,
   CalendarOutlined,
-  ClusterOutlined,
-  DesktopOutlined,
-  LinkOutlined,
-  PlaySquareOutlined,
-  RobotOutlined,
   SlidersOutlined,
-  WalletOutlined,
 } from '@ant-design/icons'
 
-export const DEFAULT_SIDEBAR_KEY = 'deal-hunting'
+export const DEFAULT_SIDEBAR_KEY = 'dashboard'
 
 export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
   {
@@ -25,38 +17,6 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
         key: 'dashboard',
         icon: <AppstoreOutlined />,
         label: 'Tổng quan điều hành',
-      },
-    ],
-  },
-  {
-    type: 'group',
-    label: 'NGUỒN HÀNG',
-    children: [
-      {
-        key: 'deal-hunting',
-        icon: <AimOutlined />,
-        label: 'Săn Deal & Hoa hồng Xtra',
-      },
-      {
-        key: 'link-subid',
-        icon: <LinkOutlined />,
-        label: 'Quản lý Link & Sub_ID',
-      },
-    ],
-  },
-  {
-    type: 'group',
-    label: 'SẢN XUẤT NỘI DUNG',
-    children: [
-      {
-        key: 'media-library',
-        icon: <PlaySquareOutlined />,
-        label: 'Kho Media Gốc',
-      },
-      {
-        key: 'ai-batch-render',
-        icon: <DesktopOutlined />,
-        label: 'Render ảnh sản phẩm',
       },
     ],
   },
@@ -73,11 +33,6 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
         key: 'post-analyst',
         icon: <CalendarOutlined />,
         label: 'Phân tích bài đăng',
-      },
-      {
-        key: 'manual-posts',
-        icon: <CalendarOutlined />,
-        label: 'Quản lý bài đăng thủ công',
       },
     ],
   },
