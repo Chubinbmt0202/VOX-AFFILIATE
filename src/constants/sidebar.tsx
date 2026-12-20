@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { MenuProps } from 'antd'
 import {
   AppstoreOutlined,
+  BarChartOutlined,
   CalendarOutlined,
   SlidersOutlined,
 } from '@ant-design/icons'
@@ -33,6 +34,11 @@ export const SIDEBAR_MENU_ITEMS: MenuProps['items'] = [
         key: 'post-analyst',
         icon: <CalendarOutlined />,
         label: 'Phân tích bài đăng',
+      },
+      {
+        key: 'channel-analytics',
+        icon: <BarChartOutlined />,
+        label: 'Phân tích kênh',
       },
     ],
   },

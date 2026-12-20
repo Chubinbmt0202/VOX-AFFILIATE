@@ -5,6 +5,7 @@ import { DEFAULT_SIDEBAR_KEY, getSidebarItemMeta } from '../../constants/sidebar
 import { ShopeeApiSettingsPage } from '../../pages/ShopeeApiSettingsPage'
 import { PublisherPage } from '../../pages/PublisherPage'
 import { PostAnalystPage } from '../../pages/PostAnalystPage'
+import { ChannelAnalyticsPage } from '../../pages/ChannelAnalyticsPage'
 import { DashboardPage } from '../../pages/DashboardPage'
 import { HeaderBar } from './HeaderBar'
 import { PageBreadcrumb } from './PageBreadcrumb'
@@ -95,7 +96,11 @@ export function MainLayout({ children, onLogout }: MainLayoutProps) {
                 onNavigateToSettings={() => handleSelect('shopee-api-settings')}
               />
             ) : selectedKey === 'post-analyst' ? (
-              <PostAnalystPage />
+              <PostAnalystPage onLogout={onLogout} />
+            ) : selectedKey === 'channel-analytics' ? (
+              <ChannelAnalyticsPage
+                onNavigateToSettings={() => handleSelect('shopee-api-settings')}
+              />
             ) : (
               children
             )}
